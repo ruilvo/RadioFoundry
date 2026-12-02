@@ -72,8 +72,8 @@ static bool seq_read(void *ctx, uint8_t reg, uint16_t *val)
 	if (reg != RDA580X_REG_STATUS && reg != RDA580X_REG_RSSI) {
 		return false;	// the read frame carries 0x0A and 0x0B only
 	}
-	// The command byte alone starts the read: the chip then sends 0x0A and 0x0B
-	if (!i2c_gpio_write_read(wiring->bus, RDA5802N_I2C_ADDR, NULL, 0, r, sizeof(r))) {
+	// The address alone starts the read - no register goes in the transfer: the chip then sends 0x0A and 0x0B
+	if (!i2c_gpio_read(wiring->bus, RDA5802N_I2C_ADDR, r, sizeof(r))) {
 		return false;
 	}
 	unsigned o = reg == RDA580X_REG_STATUS ? 0 : 2;

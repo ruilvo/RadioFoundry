@@ -624,6 +624,14 @@ static void test_rda5802n_hal(void)
 	uint16_t v = 0;
 	CHECK(!rda5802n_i2c_bus.write(NULL, 0x08, 0));
 	CHECK(!rda5802n_i2c_bus.read(NULL, RDA580X_REG_CTRL, &v));
+	// A read is the address alone - START, 0x21, four bytes, STOP - with no write phase in front of it
+	uint8_t frame[4];
+	int starts = pin.starts, stops = pin.stops, nacks = pin.nacks;
+	CHECK(i2c_gpio_read(&gpio, RDA5802N_I2C_ADDR, frame, sizeof(frame)));
+	CHECK(pin.starts == starts + 1 && pin.stops == stops + 1 && pin.nacks == nacks);
+	// Nobody at another address: NACK, false, the bus left idle
+	CHECK(!i2c_gpio_read(&gpio, 0x60, frame, sizeof(frame)));
+	CHECK(pin.nacks == nacks + 1 && pin.scl && line() && pin.state == S_IDLE);
 	poll_hal(h, &st);
 	CHECK(!st.tuning && st.khz == 100000 && !st.station);
 

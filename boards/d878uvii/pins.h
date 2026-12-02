@@ -53,9 +53,9 @@
 #define PIN_SCT_PIO1		GPIOC, MCU_PIN(12)	// PIO1, the boot mode strap: low selects the host port boot
 
 // Bit-banged I2C: the broadcast FM receiver (RDA5802N, 0x10) and the accelerometer (MMA8653FC, 0x1D, the man-down
-// feature). PB6 is the clock and PB7 the data line, switched between output and input with pull-up
-#define PIN_I2C_SCL		GPIOB, MCU_PIN(6)
-#define PIN_I2C_SDA		GPIOB, MCU_PIN(7)
+// feature). PB6 is the data line, switched between output and input with pull-up, and PB7 the clock, always driven
+#define PIN_I2C_SDA		GPIOB, MCU_PIN(6)
+#define PIN_I2C_SCL		GPIOB, MCU_PIN(7)
 #define PIN_ACCEL_IRQ		GPIOA, MCU_PIN(9)	// the accelerometer's interrupt (EXTI9)
 
 // Serial ports: GPS (USART1, 9600, powered from the AT1846S's GPIO2), Bluetooth module (UART3, 115200)
