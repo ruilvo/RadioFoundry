@@ -27,16 +27,19 @@
 static quad_dec_t enc;
 static int32_t enc_taken;
 
-// The key each (row, column) closes, 0 for none: column 0 is PC5, 1 PB1, 2 PB2
+// The key each (row, column) closes, KEY_NONE for a cell with no key: column 0 is PC5, 1 PB1, 2 PB2. KEY_NONE is not a
+// key: KEY_0 is 0, which is why the map may not use 0 for "no key here" (the 0 key was invisible while it did)
+#define KEY_NONE	0xFFu
+
 static const uint8_t key_at[ROWS][3] = {
 	{ KEY_1, KEY_MENU, KEY_P1 },
 	{ KEY_2, KEY_UP, KEY_P2 },
-	{ KEY_3, KEY_DOWN, 0 },
-	{ KEY_4, KEY_7, 0 },
-	{ KEY_5, KEY_8, 0 },
-	{ KEY_6, KEY_9, 0 },
-	{ KEY_0, KEY_HASH, 0 },
-	{ KEY_STAR, KEY_EXIT, 0 },
+	{ KEY_3, KEY_DOWN, KEY_NONE },
+	{ KEY_4, KEY_7, KEY_NONE },
+	{ KEY_5, KEY_8, KEY_NONE },
+	{ KEY_6, KEY_9, KEY_NONE },
+	{ KEY_0, KEY_HASH, KEY_NONE },
+	{ KEY_STAR, KEY_EXIT, KEY_NONE },
 };
 
 static uint8_t enc_ab(void)
@@ -89,7 +92,7 @@ static uint32_t matrix_scan(void)
 		for (uint8_t col = 0; col < columns; col++) {
 			bool down = col == 0 ? !mcu_pin_read(PIN_KEY_COL0) :
 				    col == 1 ? !mcu_pin_read(PIN_KEY_COL1) : !mcu_pin_read(PIN_KEY_COL2);
-			if (down && key_at[row][col] != 0) {
+			if (down && key_at[row][col] != KEY_NONE) {
 				m |= 1u << key_at[row][col];
 			}
 		}
