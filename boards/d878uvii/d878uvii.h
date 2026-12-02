@@ -83,6 +83,9 @@ void d878uvii_tone_stop(void);		// PB9's tone off
 #endif
 #if CONFIG_BEEP
 void d878uvii_tone_beep(uint16_t hz, uint8_t level);	// hal_radio_t.beep_tone (tone_d878uvii.c)
+// The amplifier up for a beep (tone_d878uvii.c calls it): a beep comes from the tone line straight into the amplifier,
+// so the route (the codec's output) stays as the receive path left it
+void d878uvii_beep_amp(bool on);
 #endif
 
 // --- SPI NAND (nand_d878uvii.c) ---
@@ -138,6 +141,12 @@ uint8_t d878uvii_modem_boot_result(void);	// sct_boot_result_t, for the diagnost
 // The trims the baseband was set up with: the modulator gain word for each band (UHF first) and the slot timing. False
 // when the modem was never set up
 bool d878uvii_modem_trims(uint8_t gain[4], uint8_t *slot);
+// The baseband's voice path: an FM channel carries its audio through the analog one, DMR through its own vocoder. The
+// radio calls these from its rx() and set_mode(), which run in the radio task; a send is dropped while the chip boots
+void d878uvii_modem_analog(bool wide);
+void d878uvii_modem_digital(void);
+// A restart booted the chip back into its own mode: the next analog or digital call sends the path again
+void d878uvii_modem_voice_path_reset(void);
 #endif
 
 // --- Bluetooth (bt_d878uvii.c), with CONFIG_BT_PTT. Input task ---

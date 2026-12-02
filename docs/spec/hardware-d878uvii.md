@@ -190,7 +190,7 @@ drops RD and takes the port's high byte. Each strobe is held about 1 us: 30 ns s
 | Backlight | PB0 | TIMER7 channel 1, complementary output |
 | USB pull-up | PE2 | high connects the D+ pull-up |
 | USB D- / D+ | PA11 / PA12 | full speed, CDC, 28E9:018A |
-| I2C clock / data | PB6 / PB7 | software I2C: the RDA5802N at 0x10, an accelerometer at 0x1D |
+| I2C data / clock | PB6 / PB7 | software I2C: the RDA5802N at 0x10, an accelerometer at 0x1D |
 | Accelerometer interrupt | PA9 | rising edge, the MMA8653FC's INT1 |
 | GPS TX / RX | PA2 / PA3 | USART1, 9600 8N1 |
 | Bluetooth TX / RX | PC10 / PC11 | UART3, 115200 8N1 |
@@ -517,10 +517,16 @@ or write, so the microphone level for VOX is unavailable and VOX is not written.
 | Item | Value |
 |---|---|
 | Amplifier | HM8872, 8 W, SD pin active-high shutdown, MODE pin high = class D and low = class AB (datasheet) |
-| PA7 | the board drives it **high** to enable the amplifier (`pins.h`). The vendor drives it **low** whenever the internal speaker should be live and high when an accessory takes over. With the HM8872's SD pin active-high shutdown, the vendor's low is amplifier on. That makes the board's polarity inverted, and it is a real candidate bug: *not confirmed*, and the experiment that settles the pin's role |
-| PE0 | the vendor forces it low in the accessory path and high on the "radio on" path; MODE or a mute is *not confirmed* |
-| Boot state | the vendor clears PA7 and PE0; the board clears both and enables the amplifier only with the audio route |
-| Routing gates | two factory config fields, 0x1080 byte 9 and 0x1290, both defaulting to 1 (the accessory path) |
+| PA7 | the amplifier's enable; the board drives it **high** to play (confirmed on the radio: with it low, nothing comes out) |
+| PE0 | the route, high = the baseband's codec output reaches the amplifier. Low with nothing to play, and it follows the amplifier for every source (confirmed: a beep with the route down is silent) |
+| Boot state | the board clears PA7 and PE0 and raises both only while something plays |
+
+**The baseband's voice path.** The SCT3258 carries the analog audio (the RF chip's demodulated FM, and the beeper's tone
+on PB9, which is its audio input) through its codec, and it only does so with its analog path selected. Its own start-up
+leaves the digital vocoder selected, so an FM channel is silent until the radio sends `VOCODER_SEL` = `0x10`, `PROCESS_MODE`
+= `0x80` and `ANALOG_CONFIG` (`0x3C`: a flags byte, `0xC2` wide or `0xC0` narrow, then ten calibrated gains from the
+calibration at `+0x040`). DMR wants its own vocoder and layer 2 back (`VOCODER_SEL` = `0x04`, `PROCESS_MODE` = `0x02`).
+Confirmed on the radio: with these in place broadcast FM audio plays; without the analog selection it was silent.
 
 **Tones.** PB9 is TIMER3 channel 3 in PWM mode 1, period 1561 with prescaler 0, so 120 MHz / 1562 = 76.8 kHz. The
 vendor turns one bit per 64-sample block, which is 1200.4 baud, and builds each block from a 360-entry sine table: one

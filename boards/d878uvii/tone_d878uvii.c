@@ -170,6 +170,7 @@ void d878uvii_tone_beep(uint16_t hz, uint8_t level)
 {
 	if (hz == 0) {
 		d878uvii_tone_stop();
+		d878uvii_beep_amp(false);
 		return;
 	}
 	uint32_t period = BEEP_TICKS_HZ / hz;
@@ -189,5 +190,6 @@ void d878uvii_tone_beep(uint16_t hz, uint8_t level)
 	MCU_TIM_EGR(PWM_TIMER) = MCU_TIM_EGR_UG;
 	MCU_TIM_CR1(PWM_TIMER) = MCU_TIM_CR1_ARPE | MCU_TIM_CR1_CEN;
 	mcu_pin_af(PIN_TONE, TONE_AF, false);
+	d878uvii_beep_amp(true);
 }
 #endif

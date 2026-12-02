@@ -65,6 +65,26 @@ static void test_build(void)
 	CHECK(sct_pkt_end(&p, false) == 6 + 13 + 1);
 	CHECK(p.buf[4] == 13 && p.buf[6] == 0x43 && p.buf[7] == 0x06 && p.buf[8] == 10 && p.buf[19] == 0);
 
+	// The analog voice path: VOCODER_SEL, PROCESS_MODE, then ANALOG_CONFIG with the ten calibrated gains. A wide
+	// channel drops the narrow low-pass (0xC0 -> 0xC2)
+	uint8_t gains[SCT_ANALOG_GAINS] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, apkt[SCT_ANALOG_PKT_BYTES];
+	sct_pkt_analog(apkt, false, gains);
+	static const uint8_t anarrow[22] = {
+		0x84, 0xA9, 0x61, 0x00, 0x10, 0x00, SCT_F_VOCODER_SEL, SCT_VOCODER_ANALOG,
+		SCT_F_PROCESS_MODE, SCT_PROCESS_ANALOG, SCT_F_ANALOG_CONFIG, 0xC0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+	};
+	CHECK(memcmp(apkt, anarrow, sizeof(anarrow)) == 0 && apkt[22] == 0);
+	sct_pkt_analog(apkt, true, gains);
+	CHECK(apkt[11] == SCT_ANALOG_WIDE && apkt[12] == 1 && apkt[21] == 10);
+	// The digital path back: the AMBE+2 vocoder and layer 2
+	uint8_t dpkt[SCT_DIGITAL_PKT_BYTES];
+	sct_pkt_digital(dpkt);
+	static const uint8_t digital[SCT_DIGITAL_PKT_BYTES] = {
+		0x84, 0xA9, 0x61, 0x00, 0x04, 0x00, SCT_F_VOCODER_SEL, SCT_VOCODER_AMBE_PLUS2,
+		SCT_F_PROCESS_MODE, SCT_PROCESS_LAYER2, 0, 0, 0, 0, 0, 0
+	};
+	CHECK(memcmp(dpkt, digital, sizeof(digital)) == 0);
+
 	// Parity: XOR of LEN through the marker; a changed byte fails the check
 	sct_pkt_begin(&p, SCT_TYPE_DMR);
 	sct_pkt_add1(&p, SCT_F_DMR_CC, 7);

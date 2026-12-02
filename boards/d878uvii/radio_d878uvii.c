@@ -503,8 +503,23 @@ static uint32_t rx_hz;
 static radio_bw_t rx_bw;
 static subtone_t rx_tone;
 static bool rx_tone_set;
-static bool audio_on;
+static bool audio_on;		// the core's receive audio (the channel's)
+static bool bcast_on;		// the core's broadcast receiver playing
+static bool beep_on;		// the core's beeper sounding, which the amplifier serves too
 static int8_t mic_gain_db;
+
+// The speaker's two lines, held by whichever of the three sources is on. The core keeps the channel's audio off while
+// the tuner plays, but it calls the two one after the other and the later call would clear the other's pins, so each
+// source records itself here and every caller writes the result. A beep counts for the route too: its tone enters the
+// baseband's audio input and reaches the amplifier through the codec, the same path the received audio takes (a beep
+// with the route down was heard only while the tuner held the route up)
+static void spk_lines(void)
+{
+	bool on = audio_on || bcast_on || beep_on;
+
+	mcu_pin_write(PIN_AUDIO_ROUTE, on);
+	mcu_pin_write(PIN_SPK_AMP, on);
+}
 
 static at1846s_tone_t chip_tone(uint8_t type)
 {
@@ -526,10 +541,13 @@ static void bcast_delay_ms(uint32_t ms)
 	vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
-// Broadcast FM takes the speaker path the channel receiver uses; the tuner has no enable line of its own
+// Broadcast FM takes the speaker path the channel receiver uses, on the same two lines: the route (PE0) high and the
+// enable (PA7) high. The channel's own audio is off in this view - the core keeps it off - so this may not read
+// audio_on: the shared state in spk_lines() carries both
 static void bcast_audio(bool on)
 {
-	mcu_pin_write(PIN_SPK_AMP, on && audio_on);
+	bcast_on = on;
+	spk_lines();
 }
 
 static void bcast_scl(bool high)
@@ -617,6 +635,14 @@ static void set_mode(radio_mode_t mode)
 {
 	mode_now = mode;
 	at1846s_set_mode(&rf, mode == RADIO_MODE_FM ? AT1846S_MODE_FM : AT1846S_MODE_DMR);
+#if CONFIG_DMR
+	// The baseband carries the FM audio only with its analog path selected; DMR wants its own vocoder and layer 2 back
+	if (mode == RADIO_MODE_FM) {
+		d878uvii_modem_analog(rx_bw != RADIO_BW_12K5);
+	} else {
+		d878uvii_modem_digital();
+	}
+#endif
 }
 
 static void apply_tone(void)
@@ -667,6 +693,10 @@ static bool rx(uint32_t hz, radio_bw_t bw, const subtone_t *tone)
 	}
 	at1846s_set_state(&rf, AT1846S_STATE_RX);
 	mode_now = RADIO_MODE_FM;
+#if CONFIG_DMR
+	// The baseband's analog voice path, and its low-pass following the channel's width
+	d878uvii_modem_analog(bw != RADIO_BW_12K5);
+#endif
 	return true;
 }
 
@@ -772,13 +802,21 @@ static void audio(bool on)
 {
 	audio_on = on;
 	// The amplifier's enable comes last, after the route, so its switch-on click is the only one heard
-	mcu_pin_write(PIN_AUDIO_ROUTE, on);
-	mcu_pin_write(PIN_SPK_AMP, on);
+	spk_lines();
 }
 
 static void speaker_mute(bool mute)
 {
-	mcu_pin_write(PIN_SPK_AMP, !mute && audio_on);
+	(void)mute;	// the amplifier follows the three sources in spk_lines(); a board mute would drop the tuner too
+	spk_lines();
+}
+
+// The beeper (hal_radio_t.beep_tone's amp): a beep is heard from the tone line straight into the amplifier, so the
+// amplifier comes up for it and the route stays off (the codec's output would play under it)
+void d878uvii_beep_amp(bool on)
+{
+	beep_on = on;
+	spk_lines();
 }
 
 static void volume(uint8_t percent)

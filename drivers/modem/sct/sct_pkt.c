@@ -130,6 +130,50 @@ void sct_pkt_codec(uint8_t out[SCT_CODEC_PKT_BYTES], const sct_codec_write_t *w)
 	out[11] = 0;
 }
 
+// The analog voice path on, then the digital one back: VOCODER_SEL, PROCESS_MODE and, in analog, ANALOG_CONFIG. Built
+// in place like the codec packet, so the board keeps a small buffer rather than an sct_pkt_t
+void sct_pkt_analog(uint8_t out[SCT_ANALOG_PKT_BYTES], bool wide, const uint8_t gains[SCT_ANALOG_GAINS])
+{
+	sct_pkt_t p;
+
+	sct_pkt_begin(&p, SCT_TYPE_CONTROL);
+	sct_pkt_add1(&p, SCT_F_VOCODER_SEL, SCT_VOCODER_ANALOG);
+	sct_pkt_add1(&p, SCT_F_PROCESS_MODE, SCT_PROCESS_ANALOG);
+	uint8_t cfg[1 + SCT_ANALOG_GAINS];
+
+	cfg[0] = wide ? SCT_ANALOG_WIDE : SCT_ANALOG_NARROW;
+	for (int i = 0; i < SCT_ANALOG_GAINS; i++)
+		cfg[1 + i] = gains[i];
+	sct_pkt_add(&p, SCT_F_ANALOG_CONFIG, cfg, sizeof(cfg));
+	uint16_t n = sct_pkt_end(&p, false);
+
+	if (n == 0 || n > SCT_ANALOG_PKT_BYTES) {
+		memset(out, 0, SCT_ANALOG_PKT_BYTES);
+		return;
+	}
+	memcpy(out, p.buf, n);
+	if (n < SCT_ANALOG_PKT_BYTES)
+		memset(&out[n], 0, (size_t)(SCT_ANALOG_PKT_BYTES - n));
+}
+
+void sct_pkt_digital(uint8_t out[SCT_DIGITAL_PKT_BYTES])
+{
+	sct_pkt_t p;
+
+	sct_pkt_begin(&p, SCT_TYPE_CONTROL);
+	sct_pkt_add1(&p, SCT_F_VOCODER_SEL, SCT_VOCODER_AMBE_PLUS2);
+	sct_pkt_add1(&p, SCT_F_PROCESS_MODE, SCT_PROCESS_LAYER2);
+	uint16_t n = sct_pkt_end(&p, false);
+
+	if (n == 0 || n > SCT_DIGITAL_PKT_BYTES) {
+		memset(out, 0, SCT_DIGITAL_PKT_BYTES);
+		return;
+	}
+	memcpy(out, p.buf, n);
+	if (n < SCT_DIGITAL_PKT_BYTES)
+		memset(&out[n], 0, (size_t)(SCT_DIGITAL_PKT_BYTES - n));
+}
+
 uint16_t sct_pkt_end(sct_pkt_t *p, bool parity)
 {
 	if (p->bad || p->len <= SCT_HDR_BYTES)

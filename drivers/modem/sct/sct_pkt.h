@@ -50,6 +50,7 @@ enum {
 	SCT_F_Q_HW_VER		= 0x31,
 	SCT_F_Q_SW_VER		= 0x32,
 	SCT_F_Q_CID_SN		= 0x33,
+	SCT_F_ANALOG_CONFIG	= 0x3C,	// the analog (FM) voice path: flags, then the board's ten calibrated gains
 	SCT_F_VOCODER_IO_SET	= 0x3E,
 	SCT_F_MODOUT_CONFIG	= 0x41,	// two-point modulation: the delay between the two outputs, 4 reserved bytes
 	SCT_F_DATA_FRAME	= 0x43,	// DIGC_DATA_FRAME: PROP, LEN, data
@@ -69,6 +70,20 @@ enum {
 	SCT_F_DMR_OWN_ID	= 0x7E,
 	SCT_F_DMR_SLOT_FOUND	= 0x7F,
 };
+
+// VOCODER_SEL: the voice path the chip runs. A baseband whose codec carries the analog audio (the RF chip's demodulated
+// FM, and the beeps fed to it) has to be told which one it is on; the digital vocoder leaves that path shut, so an FM
+// channel stays silent until the analog one is selected
+#define SCT_VOCODER_AMBE_PLUS2	0x04
+#define SCT_VOCODER_DIGITAL	0x0C
+#define SCT_VOCODER_ANALOG	0x10
+// PROCESS_MODE: layer 2 for DMR, or the analog voice path
+#define SCT_PROCESS_LAYER2	0x02
+#define SCT_PROCESS_ANALOG	0x80
+// ANALOG_CONFIG's flags: the 3 kHz audio low-pass of a narrow channel, which a wide one drops
+#define SCT_ANALOG_NARROW	0xC0
+#define SCT_ANALOG_WIDE		(SCT_ANALOG_NARROW | 0x02)
+#define SCT_ANALOG_GAINS	10	// the calibrated gain bytes the field carries
 
 // ACK_MESSAGE codes
 enum {
@@ -169,6 +184,14 @@ typedef struct {
 // The codec-bypass packet for one write: header and the six-byte body, no parity
 #define SCT_CODEC_PKT_BYTES	12
 void sct_pkt_codec(uint8_t out[SCT_CODEC_PKT_BYTES], const sct_codec_write_t *w);
+
+// The analog voice path on: one control packet carrying VOCODER_SEL, PROCESS_MODE and ANALOG_CONFIG with the board's
+// ten calibrated gains (SCT_ANALOG_GAINS bytes, the ones the radio's calibration holds). The digital mode needs the
+// vocoder and the layer-2 processing back, so one builder makes each packet and the caller sends it
+#define SCT_ANALOG_PKT_BYTES	56	// header, the three fields and the pad
+void sct_pkt_analog(uint8_t out[SCT_ANALOG_PKT_BYTES], bool wide, const uint8_t gains[SCT_ANALOG_GAINS]);
+#define SCT_DIGITAL_PKT_BYTES	16	// header, VOCODER_SEL and PROCESS_MODE, the pad
+void sct_pkt_digital(uint8_t out[SCT_DIGITAL_PKT_BYTES]);
 
 // Byte-stream reassembly of what the chip sends. Bytes outside a packet (pad, noise) are skipped
 typedef struct {

@@ -299,6 +299,16 @@ static bool cal_current(uint32_t base)
 	return written && !superseded;
 }
 
+// The copy's address, 0 when the NAND isn't up or holds neither
+static uint32_t cal_base(void)
+{
+	if (!d878uvii_nand_ready())
+		return 0;
+	if (cal_current(RF_CAL_COPY_A))
+		return RF_CAL_COPY_A;
+	return cal_current(RF_CAL_COPY_B) ? RF_CAL_COPY_B : 0;
+}
+
 // The codec's levels, the digital mode gains, the modulator's gain per band and the slot timing, from the calibration.
 // Whatever it does not have keeps the nominal value above
 static void cal_values(void)
@@ -306,8 +316,7 @@ static void cal_values(void)
 	static const uint8_t cal_at[4] = { 1, 2, 3, 0 };	// codec_writes' index of each level
 	static uint8_t bb[2][39];
 	uint8_t mark = 0;
-	uint32_t base = !d878uvii_nand_ready() ? 0 : cal_current(RF_CAL_COPY_A) ? RF_CAL_COPY_A :
-							    cal_current(RF_CAL_COPY_B) ? RF_CAL_COPY_B : 0;
+	uint32_t base = cal_base();
 
 	for (int i = 0; i < 4; i++)
 		codec_writes[cal_at[i]].value = cal_audio_default[i];
@@ -559,6 +568,7 @@ static void modem_task(void *arg)
 			vTaskPrioritySet(NULL, MODEM_TASK_PRIORITY);
 			booted = boot_result == SCT_BOOT_OK;
 			sct_dmr_restarted(booted, hal_millis());
+			d878uvii_modem_voice_path_reset();
 		}
 		if (booted) {
 			port_lock(NULL);
@@ -667,6 +677,66 @@ void d878uvii_modem_carrier(bool carrier)
 bool d878uvii_modem_synced(void)
 {
 	return booted && sct_dmr_synced();
+}
+
+// The baseband's voice path, which an FM channel needs and DMR does not: the analog one carries the RF chip's
+// demodulated audio to the codec, the digital one shuts it. The chip keeps the choice, so each is sent only when it
+// changes, and from the radio task under the link's lock, like any other send. No answer is waited on: the chip applies
+// a control field as it arrives, and a stale ACK arrives with the next poll, where the engine drops it
+static int8_t voice_path = -1;		// 0 digital, 1 analog, -1 not set yet
+
+static void voice_path_send(bool analog, bool wide)
+{
+	uint8_t pkt[SCT_ANALOG_PKT_BYTES];
+	uint16_t n;
+
+	if (!booted)
+		return;
+	if (analog) {
+		uint8_t gains[SCT_ANALOG_GAINS] = { 0 };
+
+		// The calibrated gains, when the calibration has them; a radio whose block is erased sends the defaults the
+		// chip's own set-up holds (all zero: no gain adjust)
+		uint32_t base = cal_base();
+
+		if (base != 0)
+			(void)d878uvii_nand_read_any(base + RF_BB_ANALOG_GAINS, gains, sizeof(gains), NULL);
+		sct_pkt_analog(pkt, wide, gains);
+		n = SCT_ANALOG_PKT_BYTES;
+	} else {
+		sct_pkt_digital(pkt);
+		n = SCT_DIGITAL_PKT_BYTES;
+	}
+	port_lock(NULL);
+	(void)port_send(pkt, n, NULL);
+	port_unlock(NULL);
+	voice_path = analog ? 1 : 0;
+}
+
+// hal_radio: an FM channel is being received, wide or narrow: the analog voice path, once per change
+void d878uvii_modem_analog(bool wide)
+{
+	if (voice_path == 1)
+		return;
+	if (voice_path < 0 && !booted)
+		return;		// the boot's own set-up stands for now: asked again at the next tune
+	voice_path_send(true, wide);
+}
+
+// hal_radio: back to DMR, where the chip wants its own vocoder and layer 2 again
+void d878uvii_modem_digital(void)
+{
+	if (voice_path == 0)
+		return;
+	if (voice_path < 0 && !booted)
+		return;
+	voice_path_send(false, false);
+}
+
+// A restart boots the chip, which comes back in its own mode: the voice path must go out again
+void d878uvii_modem_voice_path_reset(void)
+{
+	voice_path = -1;
 }
 
 // board_t.modem_codec: the boot block the codec slot holds, the same check as the start's

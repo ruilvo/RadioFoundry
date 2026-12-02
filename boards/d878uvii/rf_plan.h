@@ -48,6 +48,10 @@
 // gains at +0x19 and +0x1B. The modulator gain word sits at +0x10 of either block, MSB first, Q16.11 (2048 = 0 dB)
 #define RF_BB_UHF		0x080u
 #define RF_BB_VHF		0x0C0u
+// The analog voice path's ten gains: a field of its own, at 0x040, between the two 32-byte band blocks and the two
+// baseband ones. They go out in ANALOG_CONFIG, the baseband's own set-up for the FM audio it carries
+#define RF_BB_ANALOG_GAINS	0x040u
+#define RF_BB_ANALOG_GAIN_BYTES	10u
 #define RF_BB_TRIMS		RF_BB_UHF
 #define RF_BB_MOD_GAIN		0x10u
 #define RF_BB_CODEC_TRIMS	0x12u
