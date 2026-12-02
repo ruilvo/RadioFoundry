@@ -220,9 +220,6 @@ void board_init(void)
 #if CONFIG_DMR
 	d878uvii_modem_init();
 #endif
-#if CONFIG_GPS
-	d878uvii_gps_init();
-#endif
 #if CONFIG_BT_PTT
 	d878uvii_bt_init();
 #endif

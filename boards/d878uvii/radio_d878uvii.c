@@ -577,6 +577,11 @@ static void init(void)
 		bcast_id = bcast_present ? id : 0;
 	}
 #endif
+#if CONFIG_GPS
+	// The GPS module's supply is the RF chip's, so its receive window only starts once the chip is set up: started in
+	// board_init the module would still be dark through all of it
+	d878uvii_gps_init();
+#endif
 }
 
 static void set_mode(radio_mode_t mode)
@@ -891,11 +896,11 @@ bool d878uvii_bt_quiet(void)
 	return !keyed;
 }
 
-// The GPS module's supply is the AT1846S's GPIO2, which the chip's start-up leaves on. Powering it down from Settings >
-// Location > GPS is not wired yet: the register that drives the chip's GPIOs is not part of this board's table
+// The GPS module's supply is the AT1846S's GPIO2: the chip's GPIO register (0x1F) holds two bits per pin, 11 for high
+// and 10 for low, so the module is off until these bits are set. Nothing else writes them after the start-up table
 void d878uvii_gps_power(bool on)
 {
-	(void)on;
+	at1846s_modify(&rf, 0, 0x1F, (uint16_t)~0x0030u, on ? 0x0030u : 0x0020u);
 }
 
 const hal_radio_t d878uvii_radio = {
