@@ -17,6 +17,7 @@ and what has been checked on it.
 | [TYT MD-UV380](#tyt-md-uv380) | TYT MD-UV390, Retevis RT3S, TYT MD-UV390 Plus 10 W | Built on the UV380 family code, with the MD-UV380's keys, display, power tables and GPS. Run on radios by community testers. |
 | [TYT MD-9600](#tyt-md-9600) | Retevis RT90 | One image serves every board revision. On a V1-V3 radio, FM and DMR on both bands, DMR voice and data, text messages, roaming, scan, dual watch, APRS, the hotspot, each split duplex half and the USB network services work on air, with every power level checked on a wattmeter on both bands. V4A/V5 boards are detected; on older boards the radio asks for the revision once. Open: V4 boards have not run on a radio, one V4A/V5 report has DMR transmit dropping out (#750), and SFR loses inbound voice frames. |
 | [AnyTone AT-D578UV](#anytone-at-d578uv) | AnyTone AT-D578UV PRO, AnyTone AT-D578UV PLUS | FM, DMR voice, text messages and positions, dual watch, GPS and the flash stub work on the GD32F303 radios. Open: air band AM on a radio with the KTMicro receiver. The AT32 radios take the d578uva beta build. |
+| [AnyTone AT-D878UVII Plus](#anytone-at-d878uvii-plus) | AnyTone AT-D878UVII+ | The board, pin map and drivers are written from the vendor firmware's own wiring; none of it has run on a radio yet. DMR and FM are the first targets. The AT-D878UVII without the Plus, the AT-D878UV and the AT-D868UV are other radios and do not run this image. |
 | [Retevis RT10](#retevis-rt10) |  | Boots from the boot ROM with the host link, stub entry, the watchdog and the crash log. FM receive with CTCSS/DCS decode, FM transmit, DMR transmit and receive with the radio's own codec, P25 (conventional, and trunked transmit) and NXDN at 4800 bit/s on stored channels, and APRS transmit work on the radio. |
 <!-- end generated -->
 
@@ -962,6 +963,62 @@ A 128 x 64 monochrome screen.
 - No APRS: the radio doesn't pass its received audio to the decoder yet.
 - No air band or broadcast receiver, and no vibration motor.
 
+## AnyTone AT-D878UVII Plus
+
+A handheld for 136-174 and 400-480 MHz with a color screen, a keypad, a top key and a volume knob that is also the
+power switch. This image is for the **Plus**, the radio with Bluetooth and APRS. The AT-D878UVII without the Plus, the
+AT-D878UV and the AT-D868UV are other radios and don't run it.
+
+**This port hasn't run on a radio yet.** The board, its display, keys, flash, calibration and RF code are written and
+build, and the parts that don't need hardware have host tests; what they do on a radio is unverified. The
+[hardware page](../spec/hardware-d878uvii.md) lists what is known and what is open.
+
+### Installing on the AT-D878UVII Plus
+
+The radio's own update mode takes the image over its USB cable, so the original firmware's loader stays and the
+original firmware can go back the same way ([installing](02-installing.md#radios-installed-through-the-manufacturers-update-mode)).
+To start it, connect the cable with the radio off, hold **PTT** and the **top key**, and switch the radio on while
+holding both; the red LED blinks. Release the keys.
+
+| Task | Web installer | rfoundry |
+|---|---|---|
+| Check the radio, write nothing | **Connect**: the page asks the radio its model and reads `D878UV2` | `rfoundry detect --board d878uvii` |
+| Install | **Install**, **Connect**, pick your original firmware's `.CDD` (for the DMR chip's boot block), **Install** | `rfoundry flash IMAGE --board d878uvii --stock FW.CDD` |
+| Back to the original firmware | **Help**, restore, pick the original firmware's `.CDD`, `.CDI` and `.spi` | `rfoundry restore-stock FW.CDD --board d878uvii` |
+
+The installer refuses any other model, and it never writes the factory calibration in the external flash or the
+vendor bootloader.
+
+### AT-D878UVII Plus keys
+
+| Key | Press | Hold |
+|---|---|---|
+| **MENU** (green, left) | **OK** | **OK** |
+| **EXIT** (red, right) | **Back** | **Back** |
+| **Up**, **Down** | move, and step the channel | repeat |
+| **P1** | **Monitor** | **Monitor** |
+| **P2** | **Power level** | emergency, when the codeplug has one; otherwise **Power level** |
+| **PF1** (upper side key) | next zone | next zone |
+| **PF2** (lower side key) | previous zone | previous zone |
+| **PF3** (top key) | scan on or off | scan on or off |
+| **\*** | **\*** (quick settings) | **\*** |
+| **#** | **#** (actions) | **#** |
+| **0**-**9** | digits | digits |
+| Volume knob | the volume, and off at its stop | none |
+
+**Settings > Keys** and the codeplug set the press and the hold of **P1**, **P2**, **PF1**, **PF2** and **PF3**; the
+table gives the defaults. **Up** and **Down** are two keys of the keypad's second column.
+
+### What the AT-D878UVII Plus lacks today
+
+- Nothing is confirmed on a radio: expect the display's orientation, the backlight curve and the key map to need a
+  fix once the first radio runs it.
+- No VOX: the microphone's level never reaches the MCU, which has no audio path.
+- No Bluetooth audio or headset, and no APRS receive: the daughterboard's own firmware holds both, and that path
+  isn't written. **PTT from a Bluetooth headset** is off for the same reason.
+- No keyed FM tones (1750 Hz and the like) or DTMF: the transceiver's tone registers aren't confirmed.
+- No dual watch and no air band: one receiver, and it doesn't tune there.
+
 ## Planned radios
 
 These radios aren't built in a release yet. An in-progress port is on its own branch. [The radio survey](../spec/radios.md) lists what is known about each and the rebadged
@@ -970,7 +1027,7 @@ models it covers.
 <!-- generated: tools/boards.py docs planned; edit the Port cells of docs/spec/radios.md -->
 | Radio | Status |
 |---|---|
-| Anytone AT-D868UV / AT-D878UV / AT-D878UVII Plus, BTECH DMR-6X2, Alinco DJ-MD5, Radioddity GD-AT10G | In progress ([#291](https://github.com/radiofoundry/radiofoundry/pull/291)). A new platform (GD32F30x) and a new DMR chip (SCT3258, which runs the vocoder itself), so it starts the Anytone family ([hardware-anytone.md](../spec/hardware-anytone.md)). |
+| Anytone AT-D868UV / AT-D878UV, BTECH DMR-6X2, Alinco DJ-MD5, Radioddity GD-AT10G | In progress ([#291](https://github.com/radiofoundry/radiofoundry/pull/291)). A new platform (GD32F30x) and a new DMR chip (SCT3258, which runs the vocoder itself), so it starts the Anytone family ([hardware-anytone.md](../spec/hardware-anytone.md)). |
 | Radioddity GD-77, TYT MD-760, GD-77S, Baofeng DM-1801 v1 / DM-860, RD-5R | In progress ([#111](https://github.com/radiofoundry/radiofoundry/pull/111)). A new platform: a different MCU (NXP MK22FN512), the same HR_C6000 and AT1846S, a 128x64 mono LCD. A DM-1801 bought new today is not v1, and the look-alike DR-1801 is unrelated. |
 | Radioddity GD-88 | In progress ([#132](https://github.com/radiofoundry/radiofoundry/pull/132)). Dual receiver on the HR_C7000 platform (chip count not confirmed yet); should reuse much of the DM-32UV port. |
 | Baofeng DM-36 | In progress ([#607](https://github.com/radiofoundry/radiofoundry/pull/607)). Built on the DM-32UV's platform: FM, the display, keys and programming run; DMR voice on air and power levels open. |
