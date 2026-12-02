@@ -26,7 +26,7 @@
 #include "rf/rfbus/rfbus.h"
 #include "modem/sct/sct_pa_gate.h"
 #if CONFIG_BCAST_FM
-#include "bcast/rda5807m/rda5807m_hal.h"
+#include "bcast/rda580x/rda580x_hal.h"
 #endif
 #include "FreeRTOS.h"
 #include "task.h"
@@ -559,7 +559,7 @@ static const i2c_gpio_t bcast_i2c = {
 	.half_us = 5,
 };
 
-static const rda5807m_hal_cfg_t bcast_cfg = {
+static const rda580x_hal_cfg_t bcast_cfg = {
 	.bus = &bcast_i2c,
 	.delay_ms = bcast_delay_ms,
 	.audio_path = bcast_audio,
@@ -569,11 +569,9 @@ static const rda5807m_hal_cfg_t bcast_cfg = {
 };
 
 static bool bcast_present;
-static uint16_t bcast_id;
 
-bool d878uvii_bc_id(uint16_t *id)
+bool d878uvii_bc_present(void)
 {
-	*id = bcast_id;
 	return bcast_present;
 }
 #endif
@@ -604,13 +602,9 @@ static void init(void)
 	burst_init();
 
 #if CONFIG_BCAST_FM
-	rda5807m_hal_init(&bcast_cfg);
-	{
-		uint16_t id = 0;
-		bcast_present = rda5807m_i2c_bus.read(NULL, RDA5807M_REG_CHIPID, &id) &&
-				(id >> 8) == RDA5807M_CHIP_ID;
-		bcast_id = bcast_present ? id : 0;
-	}
+	// The tuner on this board's two I2C pins: an RDA5802N, which takes sequential frames and has no chip ID to read
+	rda580x_hal_init(&bcast_cfg, RDA580X_RDA5802N);
+	bcast_present = rda580x_tuner_present();
 #endif
 #if CONFIG_GPS
 	// The GPS module's supply is the RF chip's, so its receive window only starts once the chip is set up: started in

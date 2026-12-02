@@ -1419,14 +1419,15 @@ hrc7000BsTest: hrc7000BsTest.c $(HRC7BS) $(wildcard $(HRC7)/*.h) $(ROOT)/hal/hal
 hrc7000DmrTestSplit: hrc7000DmrTest.c $(HRC7BS) $(wildcard $(HRC7)/*.h) $(ROOT)/hal/hal_dmr_modem.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_HOTSPOT_SPLIT=1 -o $@ hrc7000DmrTest.c $(HRC7BS)
 
-# The RDA5807M broadcast receiver driver and the bit-banged I2C master, on a simulated chip (airband-and-broadcast.md 4)
-TESTS   += rda5807mTest
-RDA     := $(ROOT)/drivers/bcast/rda5807m
+# The RDA5802/5807 broadcast receiver driver and the bit-banged I2C master, on a simulated chip
+# (airband-and-broadcast.md 4)
+TESTS   += rda580xTest
+RDA     := $(ROOT)/drivers/bcast/rda580x
 I2CG    := $(ROOT)/drivers/bus/i2c_gpio
 
-rda5807mTest: rda5807mTest.c $(RDA)/rda5807m.c $(RDA)/rda5807m.h $(RDA)/rda5807m_hal.c $(RDA)/rda5807m_hal.h \
+rda580xTest: rda580xTest.c $(RDA)/rda580x.c $(RDA)/rda580x.h $(RDA)/rda580x_hal.c $(RDA)/rda580x_hal.h \
 		$(I2CG)/i2c_gpio.c $(I2CG)/i2c_gpio.h $(ROOT)/hal/hal_bcast.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ rda5807mTest.c $(RDA)/rda5807m.c $(RDA)/rda5807m_hal.c $(I2CG)/i2c_gpio.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ rda580xTest.c $(RDA)/rda580x.c $(RDA)/rda580x_hal.c $(I2CG)/i2c_gpio.c
 
 # The KTMicro AM/FM receiver driver on a register file (airband-and-broadcast.md 2)
 TESTS   += ktamfmTest
@@ -1443,13 +1444,13 @@ baofengCalTest: baofengCalTest.c $(ROOT)/drivers/cal/baofeng/baofeng_cal.c $(ROO
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ baofengCalTest.c $(ROOT)/drivers/cal/baofeng/baofeng_cal.c
 
 run: run-drivers
-run-drivers: fd6818Test st7567Test st7735Test st7789Test keymatrixTest sharedPttTest chswitchTest plugPttTest hrc7000DmrTest hrc7000AirTest baofengCalTest rda5807mTest \
+run-drivers: fd6818Test st7567Test st7735Test st7789Test keymatrixTest sharedPttTest chswitchTest plugPttTest hrc7000DmrTest hrc7000AirTest baofengCalTest rda580xTest \
              lis3dhTest hrc7000BsTest hrc7000DmrTestSplit ktamfmTest
 	./hrc7000BsTest
 	./ktamfmTest
 	./hrc7000DmrTestSplit
 	./lis3dhTest
-	./rda5807mTest
+	./rda580xTest
 	./fd6818Test
 	./st7567Test
 	./st7735Test

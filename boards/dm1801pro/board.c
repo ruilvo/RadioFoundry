@@ -10,7 +10,7 @@
 #include "cal/baofeng/baofeng_cal.h"
 #include "ui/fmt.h"
 #if CONFIG_BCAST_FM
-#include "bcast/rda5807m/rda5807m_hal.h"
+#include "bcast/rda580x/rda580x_hal.h"
 #include "hrc_bcast.h"
 #endif
 #if CONFIG_APRS_AFSK
@@ -138,7 +138,7 @@ const board_t board = {
 	.system = &hrc_system,
 	.hw_line = hw_line,
 #if CONFIG_BCAST_FM
-	.bcast = &rda5807m_hal,
+	.bcast = &rda580x_hal,
 #endif
 #if CONFIG_APRS_AFSK
 	.afsk = &hrc_afsk,

@@ -4,6 +4,9 @@
 # and so are these switches and reasons, kept in step with boards/d578uv/config.mk (tools/boards.py reads each board's
 # own file). Bring-up state: the bring-up records. The image gets 128 KB of
 # SRAM (memory.ld), no CCM
+# Link time optimization has to take the third-party sources too: without it the image is 224 bytes over RAM (131024 of
+# 130800), with it 130784 (2026-12-02, GCC 14.2.1)
+LTO_3P ?= 1
 # DMR runs through the SCT3258 baseband, which carries its own vocoder and plays the voice to the codec itself
 # (CAP_MODEM_VOICE). Its driver (drivers/modem/sct), the voice set-up and the RF side (receive,
 # the transmit keying and the PA per burst) are written

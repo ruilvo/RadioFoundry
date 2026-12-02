@@ -74,7 +74,7 @@
 #include "bus/i2c_gpio/i2c_gpio.h"
 #endif
 #if CONFIG_BCAST_FM
-#include "bcast/rda5807m/rda5807m_hal.h"
+#include "bcast/rda580x/rda580x_hal.h"
 #endif
 
 // The two-wire speaker level device on the SWD pins. 0 leaves SWD on and the device at its power-on level
@@ -1927,27 +1927,26 @@ static const ktamfm_bus_t kt_bus = { .read = kt_read, .write = kt_write, .delay_
 
 #if CONFIG_BCAST_FM
 // Some units carry an RDA5807 instead of the KTMicro, on the same two pins: broadcast FM through the shared
-// driver (rda5807m_hal), no air band. The board's routing stays as for the KTMicro's FM
+// driver (rda580x_hal), no air band. The board's routing stays as for the KTMicro's FM
 static void rda_delay_ms(uint32_t ms)
 {
 	vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
-static const rda5807m_hal_cfg_t rda_cfg = {
+static const rda580x_hal_cfg_t rda_cfg = {
 	.bus = &kt_i2c,
 	.delay_ms = rda_delay_ms,
 	// A 32.768 kHz crystal, 75 us; GPIO1 low while on and high while off (what it switches on the board isn't
 	// known)
-	.cfg = { .clk_mode = 0, .rclk_direct = false, .de_50us = false, .seek_th = 8, .gpio_on = RDA5807M_GPIO1_LOW,
-		 .gpio_off = RDA5807M_GPIO1_HIGH },
+	.cfg = { .clk_mode = 0, .rclk_direct = false, .de_50us = false, .seek_th = 8, .gpio_on = RDA580X_GPIO1_LOW,
+		 .gpio_off = RDA580X_GPIO1_HIGH },
 	.start_khz = BC_LO_KHZ,
 };
 
 static void rda_attach(void)
 {
-	uint16_t id = 0;
-	rda5807m_hal_init(&rda_cfg);
-	rda_present = rda5807m_i2c_bus.read(NULL, RDA5807M_REG_CHIPID, &id) && (id >> 8) == RDA5807M_CHIP_ID;
+	rda580x_hal_init(&rda_cfg, RDA580X_RDA5807M);
+	rda_present = rda580x_tuner_present();
 }
 #endif
 
@@ -1976,7 +1975,7 @@ static void kt_level(void)
 		// audio(), volume() and the key-up can each change it); written only when that changes
 		int8_t want = (int8_t)(BC_HEARD && !bc_silent && !vol_zero);
 		if (bc_on && want != rda_heard) {
-			rda5807m_hal.audio(want != 0);
+			rda580x_hal.audio(want != 0);
 			rda_heard = want;
 		}
 		return;
@@ -2109,7 +2108,7 @@ static bool bc_power(bool on)
 {
 	if (!on) {
 		if (rda_present && bc_on) {
-			(void)rda5807m_hal.power(false);
+			(void)rda580x_hal.power(false);
 		}
 		bc_on = bc_audio = false;
 		trims_b();
@@ -2130,10 +2129,10 @@ static bool bc_power(bool on)
 		bc_khz = BC_LO_KHZ;
 	}
 	if (rda_present) {
-		if (!rda5807m_hal.power(true) || !rda5807m_hal.tune(bc_khz)) {
+		if (!rda580x_hal.power(true) || !rda580x_hal.tune(bc_khz)) {
 			return false;
 		}
-		rda5807m_hal.volume(RDA_VOLUME);
+		rda580x_hal.volume(RDA_VOLUME);
 		rda_heard = 0;		// powered up muted
 	} else if (!kt_init() || !ktamfm_fm(&kt) || !ktamfm_tune_fm(&kt, bc_khz)) {
 		return false;
@@ -2148,7 +2147,7 @@ static bool bc_power(bool on)
 static bool bc_tune(uint32_t khz)
 {
 	if (!bc_on || khz < BC_LO_KHZ || khz > BC_HI_KHZ ||
-	    !(rda_present ? rda5807m_hal.tune(khz) : ktamfm_tune_fm(&kt, khz))) {
+	    !(rda_present ? rda580x_hal.tune(khz) : ktamfm_tune_fm(&kt, khz))) {
 		return false;
 	}
 	bc_khz = khz;
@@ -2179,13 +2178,13 @@ static bool bc_status(bcast_status_t *st)
 		if (!bc_on) {
 			return false;
 		}
-		static const uint8_t regs[3] = { RDA5807M_REG_CTRL, RDA5807M_REG_STATUS, RDA5807M_REG_RSSI };
+		static const uint8_t regs[3] = { RDA580X_REG_CTRL, RDA580X_REG_STATUS, RDA580X_REG_RSSI };
 		for (unsigned i = 0; i < 3u; i++) {
 			if (!rda5807m_i2c_bus.read(NULL, regs[i], &rda_raw[i])) {
 				rda_raw[i] = 0xFFFFu;
 			}
 		}
-		return rda5807m_hal.status(st);
+		return rda580x_hal.status(st);
 	}
 	ktamfm_fm_status_t f;
 	if (!bc_on || !ktamfm_fm_status(&kt, &f)) {

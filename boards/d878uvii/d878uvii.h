@@ -16,8 +16,8 @@ extern const hal_display_t d878uvii_display;
 extern const hal_input_t d878uvii_input;
 extern const hal_power_t d878uvii_power;
 extern const hal_radio_t d878uvii_radio;
-// The broadcast FM receiver is the shared RDA5807M driver (drivers/bcast/rda5807m), attached in radio_d878uvii.c;
-// board.c hands the core its rda5807m_hal directly
+// The broadcast FM receiver is the shared RDA580x driver (drivers/bcast/rda580x), attached in radio_d878uvii.c;
+// board.c hands the core its rda580x_hal directly
 enum {
 	KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9,
 	KEY_STAR, KEY_HASH,
@@ -66,8 +66,8 @@ void d878uvii_gps_power(bool on);
 bool d878uvii_cal_present(void);
 char d878uvii_cal_copy(uint8_t *fqca);
 #if CONFIG_BCAST_FM
-// The tuner that answered at init and its chip ID, for the diagnostics (radio_d878uvii.c): false when nothing did
-bool d878uvii_bc_id(uint16_t *id);
+// The tuner that answered at init, for the diagnostics (radio_d878uvii.c): false when nothing did
+bool d878uvii_bc_present(void);
 #endif
 #if CONFIG_VOX
 uint8_t d878uvii_mic_level(void);	// hal_power_t.mic_level, 0..100

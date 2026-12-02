@@ -195,15 +195,8 @@ bool d878uvii_diag_line(uint8_t i, char *buf, uint8_t len)
 	case 6:
 		put(&o, "bc ");
 #if CONFIG_BCAST_FM
-		{
-			uint16_t id = 0;
-			bool on = d878uvii_bc_id(&id);
-
-			put(&o, on ? "rda id " : "none");
-			if (on) {
-				put_x(&o, id, 4);
-			}
-		}
+		// The RDA5802N answers on the bus but reports no chip ID
+		put(&o, d878uvii_bc_present() ? "rda" : "none");
 #else
 		put(&o, "-");
 #endif

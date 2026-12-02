@@ -10,7 +10,7 @@
 #include "hrc_bcast.h"
 #include "ui/fmt.h"
 #if CONFIG_BCAST_FM
-#include "bcast/rda5807m/rda5807m_hal.h"
+#include "bcast/rda580x/rda580x_hal.h"
 #endif
 #include "FreeRTOS.h"
 #include "semphr.h"
@@ -146,7 +146,7 @@ const board_t board = {
 	.chip_reg = dm32_chip_reg,
 	.hw_line = hw_line,
 #if CONFIG_BCAST_FM
-	.bcast = &rda5807m_hal,
+	.bcast = &rda580x_hal,
 #endif
 };
 

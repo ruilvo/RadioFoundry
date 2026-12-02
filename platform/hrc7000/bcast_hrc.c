@@ -7,7 +7,7 @@
 #include "hrc_bcast.h"
 #include "platform.h"
 #include "hal_time.h"
-#include "bcast/rda5807m/rda5807m_hal.h"
+#include "bcast/rda580x/rda580x_hal.h"
 
 static const hrc_bcast_cfg_t *wiring;
 
@@ -49,7 +49,7 @@ static void audio_path(bool on)
 	}
 }
 
-static const rda5807m_hal_cfg_t hal_cfg = {
+static const rda580x_hal_cfg_t hal_cfg = {
 	.bus = &bus,
 	.delay_ms = hal_delay_ms,
 	.enable = enable,
@@ -67,7 +67,7 @@ void hrc_bcast_init(const hrc_bcast_cfg_t *cfg)
 	if (cfg->enable_pin != HRC_BCAST_NO_PIN) {
 		hrc_pin_out(cfg->enable_pin, !cfg->enable_level);
 	}
-	rda5807m_hal_init(&hal_cfg);
+	rda580x_hal_init(&hal_cfg, RDA580X_RDA5807M);
 }
 
 #endif	// CONFIG_BCAST_FM

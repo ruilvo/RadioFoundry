@@ -18,7 +18,7 @@
 #include "gps_uart/gps_uart.h"
 #endif
 #if CONFIG_BCAST_FM
-#include "bcast/rda5807m/rda5807m_hal.h"	// the shared tuner driver's hal_bcast_t
+#include "bcast/rda580x/rda580x_hal.h"	// the shared tuner driver's hal_bcast_t
 #endif
 #if CONFIG_USB
 #include "usb/usb_device.h"
@@ -135,7 +135,7 @@ const board_t board = {
 	.chip_reg = d878uvii_chip_reg,
 	.chip_reg_bytes = d878uvii_chip_reg_bytes,
 #if CONFIG_BCAST_FM
-	.bcast = &rda5807m_hal,
+	.bcast = &rda580x_hal,
 #endif
 #if CONFIG_USB
 	.host_port = &usb_cdc_stream,	// the debug link, CPS and the hotspot's MMDVM on the USB serial port

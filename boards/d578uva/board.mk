@@ -21,7 +21,7 @@ MCU_DEFS   += $(D578UV_DEFS)
 MCU_DEFS   += -DRADIO_TASK_STACK=882 -DHOSTLINK_TASK_STACK=782 -DUI_TASK_STACK_WORDS=558 -DSTART_TASK_STACK=668
 BOARD_DIRS := boards/d578uva boards/d578uv drivers/display/st7735 drivers/flash/spi_nand drivers/input/quadrature \
               drivers/modem/sct drivers/audio/sample_tap drivers/rf/rfbus drivers/rf/subaudio drivers/rf/qa4818 drivers/gps/nmea_line \
-              drivers/gps/gps_rx platform/at32f43x/gps_uart drivers/bcast/ktamfm drivers/bcast/rda5807m drivers/bus/i2c_gpio
+              drivers/gps/gps_rx platform/at32f43x/gps_uart drivers/bcast/ktamfm drivers/bcast/rda580x drivers/bus/i2c_gpio
 # Both RF chip classes, chosen per slot by a probe at start-up (boards/d578uv/d578uv.h): these builds' radios carry
 # either. BOARD_RF_WX=n builds QA4818N-only, as on the GD32 builds
 BOARD_RF_WX ?= y

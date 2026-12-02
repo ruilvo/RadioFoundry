@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // HR_C7000 boards' broadcast FM receiver: an RDA5807-class tuner on two GPIO pins, bit-banged I2C (drivers/bus/i2c_gpio)
-// and the shared chip HAL (drivers/bcast/rda5807m). The board gives its pins, the tuner's enable line if it has one
-// and its audio path; board.bcast is then &rda5807m_hal. One tuner per radio.
+// and the shared chip HAL (drivers/bcast/rda580x). The board gives its pins, the tuner's enable line if it has one
+// and its audio path; board.bcast is then &rda580x_hal. One tuner per radio.
 #ifndef HRC_BCAST_H
 #define HRC_BCAST_H
 
