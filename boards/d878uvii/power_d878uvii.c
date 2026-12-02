@@ -7,7 +7,7 @@
 // drops the hold, so the radio is off with the knob. Turning it back on powers the MCU afresh.
 //
 // The battery is a 4:1 divider on PC1 (ADC channel 11): 4095 counts are 13.2 V. The pack's calibration offset, which the
-// factory stores, is not applied yet (docs/spec/hardware-d878uvii.md 9). The volume knob is a potentiometer on PC2
+// factory stores, is not applied yet (docs/spec/hardware-d878uvii.md 8). The volume knob is a potentiometer on PC2
 // (channel 12), not an encoder, and nothing here reports a second knob.
 //
 // The three front LEDs are on pins of their own: green PE3, blue PE4, red PE5. The backlight is the complementary output

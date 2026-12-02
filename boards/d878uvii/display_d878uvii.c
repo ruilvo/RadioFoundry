@@ -92,8 +92,8 @@ static const st7735_bus_t bus = {
 	.delay_ms = hal_delay_ms,
 };
 
-// This panel's power-up sequence: its frame rate, power, VCOM and gamma are its own, not the dm1701 table the driver
-// ships, and it reads the pixel format as 0x55 rather than 0x05. 0x00 then a count is a pause, as in the driver's tables
+// This panel's power-up sequence: its frame rate, power, VCOM and gamma are its own, not the driver's built-in table,
+// and it reads the pixel format as 0x55 rather than 0x05. 0x00 then a count is a pause, as in the driver's tables
 static const uint8_t panel_init[] = {
 	0x11, 0,					// sleep out
 	0x00, 120,

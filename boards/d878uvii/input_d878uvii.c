@@ -7,7 +7,7 @@
 // to rows 0 and 1 only), then puts the rows back as inputs; every display write and every scan takes one lock
 // (d878uvii_bus_lock), so a byte on the bus is never cut by a row drive. PF3, the top key, closes the third column on
 // its own: it reads on PB2 with every row high, which is why the scan checks it before the rows and skips the third
-// column while it is down. The map is the one a live capture of the radio gave (docs/spec/hardware-d878uvii.md 6.2).
+// column while it is down. The map is the one a live capture of the radio gave (docs/spec/hardware-d878uvii.md 3.2).
 //
 // PTT and the side keys are pins of their own, pull-ups holding them high: PA10, PE1 and PA14. PA14 is the debug port's
 // clock pin, which board_early_init gives up (mcu_swd_release) since the radio uses it as a key; after that the only way

@@ -36,7 +36,7 @@ typedef struct {
 	bool transpose;
 	// A board's own power-up sequence, in the driver's table form ({command, count, data...}, 0x00 then a count of
 	// milliseconds for a pause), run after the panel's reset instead of the built-in one: for a panel whose power,
-	// gamma, MADCTL and pixel format are not the dm1701's. The sequence opens the sleep itself
+	// gamma, MADCTL and pixel format are not the built-in table's. The sequence opens the sleep itself
 	const uint8_t *init;
 	uint16_t init_len;
 } st7735_t;
