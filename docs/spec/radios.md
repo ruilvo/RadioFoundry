@@ -378,7 +378,7 @@ different architecture from anything in RadioFoundry. The Retevis C62 and Quansh
 | GPS NMEA reader on a UART | yes (`drivers/gps/nmea_line`; the UART in the board) | MD-UV380G, MD-9600G, MD-380G, DM-32UV, GD-88, DB25-D, DB40-D |
 | BK4819 transceiver | **new** | DB25-D PRO (two per radio) |
 | SPI NAND + storage adapter | **new** | DB25-D, DB40-D (Kioxia TC58CVG1S3, bad-block handling) |
-| `drivers/bcast/rda5807m` | yes | DM-32UV; the RDA5802 in the DB25-D and DB40-D is a close relative (register compatibility ?) |
+| `drivers/bcast/rda580x` | yes | DM-32UV (RDA5807M); the RDA5802N in the DB25-D, DB40-D and AT-D878UVII+ is the same register file on a sequential bus |
 | Dual-SoC (A/B) core support | **new** | GD-88, DB40-D |
 | GD32F30x platform + SCT3258 modem | **new** | Anytone family |
 

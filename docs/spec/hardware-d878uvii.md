@@ -632,13 +632,14 @@ the last five lines the module sent (`bt.last` newest, then `bt.last1` to `bt.la
 when a set-up does not get where it should: the module answers in its own words.
 - **FM broadcast**: RDA5802N on the software I2C at 0x10, its audio into the same amplifier. No AM.
 
-The FM tuner's protocol, for the record: an 8-byte frame holds registers 0x02-0x05 as high/low byte pairs, a read of
-four bytes returns registers 0x0A/0x0B, and a write is register-address-less and sequential. `reg 0x02 = 0x0002` is a
-soft reset; 0x8000 powers the tuner down. The channel word is `reg 0x03 = (((f - 7600) / 5) & 0x3FF) << 6 | 0x1A`,
-which with BAND = 10b and SPACE = 10b is 76.0 MHz + 50 kHz x channel; the low nibble of register 0x05 is the volume.
-The vendor's 64-byte init image begins `80 00 8b 9a 04 03 85 af 00 00 5e c6 50 96`; its register-by-register meaning
-is not bit-verified. Register 0x0A's bit 0 is read as the tuner's status flag. The board drives the tuner with the
-shared RDA5807M driver at 87.5-108 MHz and reads the chip ID register to see whether anything answered.
+The FM tuner's protocol, for the record: a transfer carries no register address. A write starts at 0x02 and takes the
+registers in order as high/low byte pairs (the vendor's frame is 0x02-0x05, 8 bytes; ours is 0x02-0x07, 12 bytes), and a
+read of four bytes returns registers 0x0A/0x0B. Register 0x00 (the chip ID) is not in the read frame, so the tuner is
+identified by its status registers answering at all. `reg 0x02 = 0x0002` is a soft reset; 0x8000 powers the tuner down.
+The channel word is `reg 0x03 = (((f - 7600) / 5) & 0x3FF) << 6 | 0x1A`, which with BAND = 10b and SPACE = 10b is
+76.0 MHz + 50 kHz x channel; the low nibble of register 0x05 is the volume. The vendor's 64-byte init image begins
+`80 00 8b 9a 04 03 85 af 00 00 5e c6 50 96`; its register-by-register meaning is not bit-verified. The board drives
+the tuner with the shared RDA580x driver (`rda580x_hal_init(&cfg, RDA580X_RDA5802N)`) at 87.5-108 MHz.
 
 ## 11. Update mode and recovery
 

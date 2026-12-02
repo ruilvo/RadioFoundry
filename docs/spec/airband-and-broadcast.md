@@ -25,9 +25,9 @@ audio path, open questions, bring-up checks) are on its hardware and bring-up pa
 
 | Broadcast tuner | Driver |
 |---|---|
-| RDA5807M | `drivers/bcast/rda5807m` (4.2) |
+| RDA5807M | `drivers/bcast/rda580x` (4.2): random access at 0x11, chip ID readable |
+| RDA5802N | `drivers/bcast/rda580x` (4.2): the same register file, sequential frames at 0x10, no chip ID |
 | KTMicro AM/FM receiver | `drivers/bcast/ktamfm` in its FM mode (4.6) |
-| RDA5802N | none checked yet; the RDA5807M driver may serve it after a bring-up check |
 
 ## 3. Air band AM
 
@@ -105,17 +105,24 @@ noise_sq tells them apart: on the bench it read 59 to 72 on empty channels and f
 
 Broadcast FM is wideband FM (about 200 kHz) on a separate chip, so it is a separate receiver (`hal_bcast.h`,
 `board.bcast`, `CAP_BCAST_FM`), not a channel mode. As with the air band, nothing is stored: **an FM channel or the
-VFO tuned inside the broadcast receiver's range** (`board.bcast->lo_khz` to `hi_khz`, 65-108 MHz on the RDA5807M) plays
-on it. The helpers are in `core/radio/radio_bcast.h`. The channel receiver stays on its last frequency, muted.
+VFO tuned inside the broadcast receiver's range** (`board.bcast->lo_khz` to `hi_khz`, 65-108 MHz on the RDA5802 and
+RDA5807) plays on it. The helpers are in `core/radio/radio_bcast.h`. The channel receiver stays on its last frequency,
+muted.
 
-### 4.2 RDA5807M (drivers/bcast/rda5807m)
+### 4.2 RDA5802N and RDA5807M (drivers/bcast/rda580x)
 
-From the public datasheet (RDA Microelectronics, rev 1.1; register summary checked against
-[done.land](https://done.land/components/data/datatransmission/wireless/fmpublicbroadcast/receiver/rda5807m/)).
+From the public datasheets (RDA Microelectronics, RDA5807M rev 1.1, register summary checked against
+[done.land](https://done.land/components/data/datatransmission/wireless/fmpublicbroadcast/receiver/rda5807m/); RDA5802N
+rev 2.0). The two chips share the register file below and differ in how a register is reached, which the board's bus
+hides:
+
+| Chip | Bus |
+|---|---|
+| RDA5807M | I2C, random access at 0x11: write reg, hi, lo; read reg, repeated START, hi, lo. Chip ID 0x58 in 0x00 bits 15:8, so it can be identified |
+| RDA5802N | I2C, sequential frames at 0x10: a write starts at 0x02 and carries 0x02-0x07 in order, a read starts at 0x0A and returns 0x0A and 0x0B. 0x00 is not in the read frame, so the driver asks the status registers instead of a chip ID. Each write re-sends the whole control frame, and TUNE is never kept in it (the chip clears TUNE itself, and a replayed rising edge would re-tune on every volume change) |
 
 | Item | Value |
 |---|---|
-| Bus | I2C, random access at 0x11: write reg, hi, lo; read reg, repeated START, hi, lo. Chip ID 0x58 in 0x00 bits 15:8 |
 | 0x02 | DHIZ b15, DMUTE b14 (1 = audio), MONO, BASS, RCLK non-calibrate b11, RCLK direct b10, SEEKUP b9, SEEK b8, SKMODE b7 (0 = wrap), CLK_MODE b6:4, RDS_EN b3, NEW_METHOD b2, SOFT_RESET b1, ENABLE b0 |
 | 0x03 | CHAN b15:6, TUNE b4, BAND b3:2 (2 = 76-108, 3 = 65-76 with 0x07 b9), SPACE b1:0 (2 = 50 kHz) |
 | 0x04 / 0x05 / 0x07 | de-emphasis 50 us b11, GPIO3 b5:4, GPIO2 b3:2, GPIO1 b1:0 (00 high impedance, 10 low, 11 high) / INT_MODE, SEEKTH b11:8, LNA port b7:6, VOLUME b3:0 / soft blend threshold, 65M mode b9, soft blend b1 |
@@ -124,7 +131,8 @@ From the public datasheet (RDA Microelectronics, rev 1.1; register summary check
 The driver tunes 65-76 and 76-108 MHz on a 50 kHz grid, keeps shadows so TUNE and SEEK are never written twice, and
 follows the chip's STC. A board that switches something with the chip's GPIO pins sets `gpio_on` and `gpio_off`
 (0x04 bits 5:0 while on and after power-down; 0 leaves them high impedance). The board supplies the bus; `drivers/bus/i2c_gpio` is a bit-banged master (open-drain SDA,
-push-pull SCL, no clock stretching).
+push-pull SCL, no clock stretching). `rda580x_hal_init` takes the chip (`RDA580X_RDA5807M` / `RDA580X_RDA5802N`), which
+picks the bus protocol and the presence check.
 
 ### 4.3 Behavior
 
@@ -158,7 +166,7 @@ Either way any frequency can be typed in: 90.2 is tuned and heard as entered.
 
 The HR_C7000 boards share one composition, `platform/hrc7000/bcast_hrc.c` (`hrc_bcast_init`): the RDA5807M driver on
 a bit-banged I2C bus (open-drain SDA) on the board's two pins, an optional enable pin and level, and the board's
-audio path callback. A board fills in `hrc_bcast_cfg_t` and sets `board.bcast = &rda5807m_hal`; its pins and audio path
+audio path callback. A board fills in `hrc_bcast_cfg_t` and sets `board.bcast = &rda580x_hal`; its pins and audio path
 are on its hardware page.
 
 The board decides how the broadcast reaches the speaker. The core keeps the channel receiver's audio off while the
