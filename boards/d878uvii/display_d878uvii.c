@@ -40,6 +40,9 @@ static inline void put_byte(uint8_t v)
 
 static void bus_begin(void)
 {
+	// The panel's data lines are the key matrix's rows, and the scan puts them back as inputs when it is done: without
+	// this the first key scan of the start would leave the bus unable to drive anything
+	mcu_pin_out(LCD_DATA_PORT, LCD_DATA_MASK, false, false);
 	mcu_pin_write(PIN_LCD_CS, false);
 }
 
