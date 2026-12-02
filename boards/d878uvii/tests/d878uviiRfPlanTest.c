@@ -151,12 +151,26 @@ static void test_ref_trim(void)
 	CHECK(rf_ref_trim(NULL) == 0u);
 }
 
+static void test_baseband_block(void)
+{
+	// The bands split at 300 MHz; the modulator gain and the other trims live at fixed offsets of the block
+	CHECK(rf_bb_block(400000000u) == RF_BB_UHF);
+	CHECK(rf_bb_block(460000000u) == RF_BB_UHF);
+	CHECK(rf_bb_block(300000000u) == RF_BB_UHF);
+	CHECK(rf_bb_block(299999999u) == RF_BB_VHF);
+	CHECK(rf_bb_block(136000000u) == RF_BB_VHF);
+	CHECK(RF_BB_VHF == RF_BB_UHF + 0x40u);	// the two blocks are one page apart
+	CHECK(RF_BB_MOD_GAIN == 0x10u);
+	CHECK(RF_SLOT_MARK == RF_SLOT_TIMING + 8u);
+}
+
 int main(void)
 {
 	test_power();
 	test_rx_tune();
 	test_squelch();
 	test_ref_trim();
+	test_baseband_block();
 	if (failures) {
 		printf("d878uviiRfPlanTest: %d failure(s)\n", failures);
 		return 1;

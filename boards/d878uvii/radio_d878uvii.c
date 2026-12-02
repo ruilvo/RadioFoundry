@@ -834,6 +834,18 @@ static uint16_t tx_drive_top(void)
 	return keyed && tx_fm ? rf_power_dac(&cal, tx_hz, RF_LEVELS - 1u) : 0;
 }
 
+// What the modem's per-transmission set-up needs: the frequency it is keyed on picks the band's modulator gain, and the
+// level decides whether the slot timing is the calibrated one or its low-power twin
+uint32_t d878uvii_tx_hz(void)
+{
+	return tx_hz;
+}
+
+uint8_t d878uvii_tx_power(void)
+{
+	return power_level;
+}
+
 // The FM transmitter's tone: the chip's tone generator, its deviation reg 0x59 (the top six bits). Off: CONFIG_FM_TX_TONES,
 // since neither register is measured on this chip
 #if CONFIG_FM_TX_TONES

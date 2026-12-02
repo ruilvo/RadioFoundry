@@ -19,7 +19,7 @@
 
 #if CONFIG_DIAG
 
-#define DIAG_LINES	13u
+#define DIAG_LINES	14u
 
 typedef struct {
 	char *p, *end;
@@ -297,6 +297,30 @@ bool d878uvii_diag_line(uint8_t i, char *buf, uint8_t len)
 			}
 			put(&o, " r");
 			put_u(&o, bt.restarts);
+		}
+#else
+		put(&o, "-");
+#endif
+		break;
+	case 12:
+		// What the calibration gave the baseband: the modulator gain word for each band, UHF first, and the slot
+		// timing it was set up with. A gain of 0800 is the chip's own 0 dB, which is what goes out without one
+		put(&o, "bcal mg ");
+#if CONFIG_DMR
+		{
+			uint8_t gain[4], slot[8];
+
+			if (d878uvii_modem_trims(gain, slot)) {
+				put_x(&o, (uint32_t)(gain[0] << 8 | gain[1]), 4);
+				put(&o, " ");
+				put_x(&o, (uint32_t)(gain[2] << 8 | gain[3]), 4);
+				put(&o, " st ");
+				for (int b = 0; b < 8; b++) {
+					put_x(&o, slot[b], 2);
+				}
+			} else {
+				put(&o, "-");
+			}
 		}
 #else
 		put(&o, "-");

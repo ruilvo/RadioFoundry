@@ -42,19 +42,18 @@
 extern const uint8_t __codec_slot[];
 
 // The voice set-up, sent after the boot. The codec is a TLV320AIC3204, the vocoder AMBE+2
-// The codec is a TLV320AIC3204, the vocoder AMBE+2
 #define VOICE_CODEC		1
 #define VOICE_VOCODER		4
-// The codec's nominal settings, which the same codec takes in every radio of this family: four levels (line out left
-// and right, the right input, the headphone driver), then the digital mode speaker and microphone gains (MSB first).
-// This radio keeps the same values in its calibration block's per-band baseband blocks, which isn't mapped yet, so the
-// nominal ones go out until it is (open items, docs/spec/hardware-d878uvii.md)
+// The codec's levels and the voice gains when the calibration says nothing: four levels (line out left and right, the
+// right input, the headphone driver), then the digital mode speaker and microphone gains (MSB first). The calibration's
+// own copy sits in its baseband block (rf_plan.h) and is read from there in cal_values
 static const uint8_t cal_audio_default[11] = {
 	0x08, 0x04, 0x14, 0x14, 0x00, 0x00, 0x00, 0x05, 0x46, 0x07, 0xD0,
 };
 #define CAL_SPK		7	// the speaker gain's two bytes, from the array's start
 #define CAL_MIC		9	// the microphone gain's two bytes
-// DMR_OFFSET's 8 bytes: the burst's timing inside the slot, as the baseband's own default
+// The slot timing when the calibration has not written its own: the low power level's, where an output that switches
+// instead of ramping moves the slot line (rf_plan.h's shift is already in the first two bytes)
 static const uint8_t cal_offset_default[8] = { 0x00, 0x82, 0x02, 0xD0, 0x02, 0xD0, 0x02, 0xD0 };
 // The middle of five microphone gain steps
 #define MIC_GAIN		0x20
@@ -204,22 +203,42 @@ static sct_codec_write_t codec_writes[] = {
 	{ 0, 0x58, MIC_GAIN },
 };
 
-// The digital mode speaker and microphone gains (MSB first), from the codec's nominal settings
+// The digital mode speaker and microphone gains (MSB first), from the calibration's baseband block
 static uint8_t spk_gain[2];
 static uint8_t mic_gain[2];
+
+// The modulator's gain word for each band, UHF first then VHF, from the calibration's baseband blocks: it is what sets
+// the deviation the baseband drives the transmitter's modulator with. 0x0800 is Q16.11's 0 dB, the chip's own default,
+// which is what goes out when there is no calibration to read
+static uint8_t mod_gain[2][2] = { { 0x08, 0x00 }, { 0x08, 0x00 } };
+// The burst's slot timing, from the calibration, and what goes out for this transmission after the level's shift
+static uint8_t slot_timing[8];
+static uint8_t dmr_offset[8];
 
 // MODOUT_CONFIG: byte 0 the delay of LOR against LOL in 10.4 us steps, signed; bytes 1-4 fixed. The 4FSK is on LOL,
 // and LOL later by 21 steps (0xEB) puts the burst on the repeater's grid with the DAC filter of codec_start. The value
 // was measured on another radio of this family, which keeps the same baseband
 static const uint8_t modout_config[5] = { 0xEB, 0x10, 0x00, 0x00, 0x00 };
 
-static const sct_field_t tx_fields[] = {
+static sct_field_t tx_fields[] = {
+	{ SCT_F_MOD_GAIN, sizeof(mod_gain[0]), mod_gain[0] },
+	{ SCT_F_DMR_OFFSET, sizeof(dmr_offset), dmr_offset },
 	{ SCT_F_MODOUT_CONFIG, sizeof(modout_config), modout_config },
 };
 
 static uint8_t port_tx_fields(const sct_field_t **fields, void *ctx)
 {
 	(void)ctx;
+	// The core keys the RF chips before the modem's transmission begins, so the frequency and the level here are this
+	// transmission's: the modulator gain follows the band, and the slot timing follows the level, because an output
+	// that switches instead of ramping moves the slot line
+	uint32_t hz = d878uvii_tx_hz();
+	bool uhf = rf_bb_block(hz) == RF_BB_UHF;
+	tx_fields[0].data = mod_gain[uhf ? 0 : 1];
+	memcpy(dmr_offset, slot_timing, sizeof(dmr_offset));
+	if (d878uvii_tx_power() < 2u) {
+		dmr_offset[1] = (uint8_t)(slot_timing[1] + RF_SLOT_LOW_POWER_SHIFT);
+	}
 	*fields = tx_fields;
 	return sizeof(tx_fields) / sizeof(tx_fields[0]);
 }
@@ -238,10 +257,9 @@ static const sct_voice_t voice = {
 	.codec_count = sizeof(codec_writes) / sizeof(codec_writes[0]),
 };
 
-// The rest of the DMR start but MODOUT_CONFIG (in tx_fields): DMR_OFFSET (the baseband's default, above), the
-// squelch's fixed levels (no gain adjustment, LNA 2, AGC, OOBE every 80 ms, carrier thresholds 0x1770 / 0x157C for
-// digital and analog) and the demodulator's auto calibration
-static uint8_t dmr_offset[8];
+// The rest of the DMR start but MODOUT_CONFIG and DMR_OFFSET (in tx_fields, which also rewrites the slot timing per
+// transmission): the squelch's fixed levels (no gain adjustment, LNA 2, AGC, OOBE every 80 ms, carrier thresholds
+// 0x1770 / 0x157C for digital and analog) and the demodulator's auto calibration
 static const uint8_t sq_level[12] = { 0x00, 0x02, 0x00, 0x3C, 0x17, 0x70, 0x15, 0x7C, 0x17, 0x70, 0x15, 0x7C };
 static const uint8_t demod_gain[2] = { 0x00, 0x00 };
 
@@ -267,17 +285,60 @@ static const sct_codec_write_t mic_on = { 0, 0x52, 0x00 };
 // about 2 dB more FM audio, most below 2 kHz). The first CODEC_OUTPUTS of codec_writes restore them
 static const sct_codec_write_t rec_mute[CODEC_OUTPUTS] = { { 1, 0x10, 0x40 }, { 1, 0x12, 0x40 }, { 1, 0x13, 0x40 } };
 
-// The codec's levels and the digital mode gains: the same codec's nominal settings (above), since this radio's
-// calibration block keeps them in the per-band baseband blocks, which isn't mapped yet
+// The calibration copy in use: its marks say which one was written last. The NAND is up before the modem is set up, so
+// the trims are read here rather than after the radio's own load
+static bool cal_current(uint32_t base)
+{
+	uint8_t m[8];
+
+	if (!d878uvii_nand_read_any(base + RF_CAL_MARKS, m, sizeof(m), NULL))
+		return false;
+	bool superseded = m[0] == 0xAA && m[1] == 0xAA && m[2] == 0x55 && m[3] == 0x55;
+	bool written = m[4] == 0x55 && m[5] == 0x55 && m[6] == 0xAA && m[7] == 0xAA;
+
+	return written && !superseded;
+}
+
+// The codec's levels, the digital mode gains, the modulator's gain per band and the slot timing, from the calibration.
+// Whatever it does not have keeps the nominal value above
 static void cal_values(void)
 {
 	static const uint8_t cal_at[4] = { 1, 2, 3, 0 };	// codec_writes' index of each level
+	static uint8_t bb[2][39];
+	uint8_t mark = 0;
+	uint32_t base = !d878uvii_nand_ready() ? 0 : cal_current(RF_CAL_COPY_A) ? RF_CAL_COPY_A :
+							    cal_current(RF_CAL_COPY_B) ? RF_CAL_COPY_B : 0;
 
 	for (int i = 0; i < 4; i++)
 		codec_writes[cal_at[i]].value = cal_audio_default[i];
 	memcpy(spk_gain, &cal_audio_default[CAL_SPK], sizeof(spk_gain));
 	memcpy(mic_gain, &cal_audio_default[CAL_MIC], sizeof(mic_gain));
-	memcpy(dmr_offset, cal_offset_default, sizeof(dmr_offset));
+	memcpy(slot_timing, cal_offset_default, sizeof(slot_timing));
+	memcpy(dmr_offset, slot_timing, sizeof(dmr_offset));
+
+	if (base == 0)
+		return;
+	// The per-band blocks, UHF then VHF; the modulator gain is in each, the voice gains in the UHF one for both bands
+	if (d878uvii_nand_read_any(base + RF_BB_UHF, bb[0], sizeof(bb[0]), NULL) &&
+	    d878uvii_nand_read_any(base + RF_BB_VHF, bb[1], sizeof(bb[1]), NULL)) {
+		for (int band = 0; band < 2; band++) {
+			uint16_t g = (uint16_t)(bb[band][RF_BB_MOD_GAIN] << 8 | bb[band][RF_BB_MOD_GAIN + 1]);
+			// An erased or absurd gain would be driven straight into the modulator, where too much is splatter and
+			// too little is a signal nobody hears: a quarter to eight times 0 dB only
+			if (g >= 0x0200u && g <= 0x4000u) {
+				memcpy(mod_gain[band], &bb[band][RF_BB_MOD_GAIN], sizeof(mod_gain[band]));
+			}
+		}
+		if (bb[0][RF_BB_DIGI_SPK] != 0xFF || bb[0][RF_BB_DIGI_SPK + 1] != 0xFF)
+			memcpy(spk_gain, &bb[0][RF_BB_DIGI_SPK], sizeof(spk_gain));
+		if (bb[0][RF_BB_DIGI_MIC] != 0xFF || bb[0][RF_BB_DIGI_MIC + 1] != 0xFF)
+			memcpy(mic_gain, &bb[0][RF_BB_DIGI_MIC], sizeof(mic_gain));
+	}
+	// The slot timing is the calibrated one only when its marker says the calibration wrote it
+	if (d878uvii_nand_read_any(base + RF_SLOT_TIMING, slot_timing, sizeof(slot_timing), NULL) &&
+	    d878uvii_nand_read_any(base + RF_SLOT_MARK, &mark, sizeof(mark), NULL) && mark == RF_SLOT_WRITTEN) {
+		memcpy(dmr_offset, slot_timing, sizeof(dmr_offset));
+	}
 }
 
 static const sct_host_t host = {
@@ -622,6 +683,17 @@ bool d878uvii_modem_booting(void)
 uint8_t d878uvii_modem_boot_result(void)
 {
 	return (uint8_t)boot_result;
+}
+
+// The trims the baseband was set up with, for the diagnostics: the modulator gain word for each band, UHF first, and
+// the slot timing as the calibration gave it
+bool d878uvii_modem_trims(uint8_t gain[4], uint8_t *slot)
+{
+	if (lock == NULL)
+		return false;
+	memcpy(gain, mod_gain, 4);
+	memcpy(slot, slot_timing, 8);
+	return true;
 }
 
 #endif

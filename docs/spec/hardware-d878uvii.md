@@ -581,6 +581,21 @@ For DMR the vendor uses the chip's layer-3 "easy mode" for voice: it sets `DMR_F
 `VOCODER_IO_SET` and 36-byte `CHAN_D` payloads for call recording and playback, which is what makes a recorded call
 transmittable; the family page has the details.
 
+The trims the chip takes from the calibration (section 6) are the ones that decide whether a transmission lands on the
+repeater's grid and carries the right deviation:
+
+| Field | From | On this radio |
+|---|---|---|
+| `MOD_GAIN` | the band's baseband block at +0x10, MSB first, Q16.11 | `0x0DAC` on both bands, +4.7 dB over the chip's 0 dB |
+| `DMR_OFFSET` | eight bytes at 0x100, written only when the marker byte after them is `f` | `00 6E 02 D0 02 D0 02 D0` |
+| `DIGI_SPK_GAIN`, `DIGI_MIC_GAIN` | the UHF baseband block at +0x19 and +0x1B | `05 46` and `07 D0` |
+
+`MOD_GAIN` is what sets the deviation: the chip at its own 0 dB gives 1255 Hz where DMR wants 1944, so a radio without
+it transmits a signal that is heard but hard to decode. The slot timing's second byte is the burst's lead: at a power
+level whose output switches rather than ramps it moves by 20 steps of 41.7 us, which is why the low levels get the
+timing plus that shift. `diag`'s `bcal` line shows what the chip was set up with; `mg 0800` there is the chip's own
+0 dB, which is what goes out when no calibration was read.
+
 ## 10. GPS, Bluetooth and the FM tuner
 
 - **GPS**: USART1, 9600 8N1, NMEA. The module's supply is the AT1846S's GPIO2, so it is only on while that is set. The

@@ -43,6 +43,30 @@
 
 #define RF_LEVELS		4u	// low, mid, high, turbo
 
+// The baseband chip's per-band blocks, 39 bytes each, UHF then VHF. Its trims live in the UHF block for both bands:
+// converter offsets and gains at +0..+9, the codec's three at +0x12, the demodulator gain at +0x17, the digital voice
+// gains at +0x19 and +0x1B. The modulator gain word sits at +0x10 of either block, MSB first, Q16.11 (2048 = 0 dB)
+#define RF_BB_UHF		0x080u
+#define RF_BB_VHF		0x0C0u
+#define RF_BB_TRIMS		RF_BB_UHF
+#define RF_BB_MOD_GAIN		0x10u
+#define RF_BB_CODEC_TRIMS	0x12u
+#define RF_BB_DEMOD_GAIN	0x17u
+#define RF_BB_DIGI_SPK		0x19u
+#define RF_BB_DIGI_MIC		0x1Bu
+// The burst's slot timing: eight bytes, then a marker that says the calibration wrote them
+#define RF_SLOT_TIMING		0x100u
+#define RF_SLOT_MARK		0x108u
+#define RF_SLOT_WRITTEN		'f'
+// At a level whose PA output switches rather than ramps, the slot line moves by this many steps of 41.7 us
+#define RF_SLOT_LOW_POWER_SHIFT	0x14u
+
+// Which baseband block a frequency uses: the bands split at 300 MHz, as they do everywhere else on this board
+static inline uint32_t rf_bb_block(uint32_t hz)
+{
+	return hz >= 300000000u ? RF_BB_UHF : RF_BB_VHF;
+}
+
 // The calibration as the radio reads it: a pointer to RF_CAL_BYTES bytes, NULL when there is none
 typedef struct {
 	const uint8_t *b;

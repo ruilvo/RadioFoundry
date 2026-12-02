@@ -72,6 +72,10 @@ bool d878uvii_bc_id(uint16_t *id);
 #if CONFIG_VOX
 uint8_t d878uvii_mic_level(void);	// hal_power_t.mic_level, 0..100
 #endif
+// The frequency and power level of the transmission in progress: the baseband's per-transmission trims follow both
+// (radio_d878uvii.c keeps them; modem_d878uvii.c reads them)
+uint32_t d878uvii_tx_hz(void);
+uint8_t d878uvii_tx_power(void);
 #if CONFIG_DTMF
 // The DTMF pair on PB9 (tone_d878uvii.c): start, or change to, low_hz + high_hz
 void d878uvii_dtmf_start(uint16_t low_hz, uint16_t high_hz);
@@ -131,6 +135,9 @@ bool d878uvii_modem_synced(void);		// DMR sync heard
 const char *d878uvii_modem_codec(void);		// the calibration profile's name once the boot block's CRC matches
 bool d878uvii_modem_booting(void);		// a boot is in progress (board.boot_busy)
 uint8_t d878uvii_modem_boot_result(void);	// sct_boot_result_t, for the diagnostics
+// The trims the baseband was set up with: the modulator gain word for each band (UHF first) and the slot timing. False
+// when the modem was never set up
+bool d878uvii_modem_trims(uint8_t gain[4], uint8_t *slot);
 #endif
 
 // --- Bluetooth (bt_d878uvii.c), with CONFIG_BT_PTT. Input task ---
