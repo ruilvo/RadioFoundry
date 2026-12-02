@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// DAC: the two 12-bit outputs (DAC0 on PA4, DAC1 on PA5), output buffer on, written by software. Writes are single
+// DAC: the two 12-bit outputs (DAC0 on PA4, DAC1 on PA5), output buffer off, written by software. Writes are single
 // stores, so any task (and a fault handler) may write
 #include "platform.h"
 
 void gd32_dac_init(uint8_t ch)
 {
 	RCU_APB1EN |= RCU_APB1EN_DACEN;
+	// Output buffer off: both channels drive control inputs (the PA's gate levels and the reference trim), not a load,
+	// and an unbuffered output swings to the rails that those inputs are read against
 	if (ch == 0) {
 		gd32_pin_analog(GPIOA, GD32_PIN(4));
 		DAC0_R12DH = 0;
-		DAC_CTL |= DAC_CTL_DEN0;
+		DAC_CTL |= DAC_CTL_DEN0 | DAC_CTL_DBOFF0;
 	} else {
 		gd32_pin_analog(GPIOA, GD32_PIN(5));
 		DAC1_R12DH = 0;
-		DAC_CTL |= DAC_CTL_DEN1;
+		DAC_CTL |= DAC_CTL_DEN1 | DAC_CTL_DBOFF1;
 	}
 }
 

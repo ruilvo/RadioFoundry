@@ -45,6 +45,16 @@ bool gd32_clock_init(const gd32_clock_t *c)
 	RCU_CTL &= ~RCU_CTL_PLLEN;
 	SystemCoreClock = 8000000u;
 
+	// The flash wait states for the clock this is about to run at, set while the core still runs on IRC8M: the reset
+	// value suits a slow core only and a bootloader leaves its own behind, and too few of them make a flash fetch
+	// return the wrong instruction, which shows up as a crash in whatever was running. Two above 60 MHz (GD32F30x
+	// data sheet, FMC wait states)
+	uint32_t sys_hz = (c->hxtal_hz / (c->hxtal_div2 ? 2u : 1u)) * c->pll_mul;
+	uint32_t wscnt = sys_hz > 60000000u ? 2u : sys_hz > 30000000u ? 1u : 0u;
+	RCU_AHBEN |= RCU_AHBEN_FMCSPEN;
+	(void)RCU_AHBEN;
+	FMC_WS = (FMC_WS & ~FMC_WS_WSCNT_MASK) | FMC_WS_WSCNT(wscnt);
+
 	if (c->hxtal_bypass) {
 		RCU_CTL |= RCU_CTL_HXTALBPS;
 	}
@@ -59,7 +69,6 @@ bool gd32_clock_init(const gd32_clock_t *c)
 	(void)RCU_APB1EN;
 	PMU_CTL = (PMU_CTL & ~PMU_CTL_LDOVS_MASK) | PMU_CTL_LDOVS_HIGH;
 
-	uint32_t sys_hz = (c->hxtal_hz / (c->hxtal_div2 ? 2u : 1u)) * c->pll_mul;
 	uint32_t cfg = RCU_CFG0;
 	cfg &= ~(RCU_CFG0_AHBPSC_MASK | RCU_CFG0_APB1PSC_MASK | RCU_CFG0_APB2PSC_MASK | RCU_CFG0_ADCPSC_MASK |
 		RCU_CFG0_PLLSEL | RCU_CFG0_PREDV0 | RCU_CFG0_PLLMF_MASK | RCU_CFG0_USBDPSC_MASK);

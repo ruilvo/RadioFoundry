@@ -469,7 +469,11 @@ static void modem_task(void *arg)
 	bool block = arg != NULL;
 
 	if (block) {
+		// The boot block's load is a tight bus loop for seconds: at this task's priority it would starve the
+		// start-up task, the screen and the debug link, as on the restarts below
+		vTaskPrioritySet(NULL, tskIDLE_PRIORITY + 1);
 		boot_result = sct_host_boot(&host, &rx, BOOT_TIMEOUT_MS);
+		vTaskPrioritySet(NULL, MODEM_TASK_PRIORITY);
 		booted = boot_result == SCT_BOOT_OK;
 		boot_done = true;
 		if (!booted)

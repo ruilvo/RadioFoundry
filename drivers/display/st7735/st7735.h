@@ -30,6 +30,15 @@ typedef struct {
 	uint16_t col_offset, row_offset;	// panel address of visible pixel (0, 0)
 	uint8_t madctl_xor;			// board correction applied on top of the type's MADCTL (0x40: flip vertically in landscape, 0x80: horizontally)
 	bool force_rgb;				// RGB order even for type 3 (which is BGR by default)
+	// The panel's address axes run against the frame buffer's: y is what the column-address register walks and x the
+	// row-address one, and the pixels of a window go down a column rather than along a row. A panel fitted turned
+	// against a controller left in its native orientation reads this way
+	bool transpose;
+	// A board's own power-up sequence, in the driver's table form ({command, count, data...}, 0x00 then a count of
+	// milliseconds for a pause), run after the panel's reset instead of the built-in one: for a panel whose power,
+	// gamma, MADCTL and pixel format are not the dm1701's. The sequence opens the sleep itself
+	const uint8_t *init;
+	uint16_t init_len;
 } st7735_t;
 
 // Reset the panel, run the init table for its type, clear the whole panel (hidden rows included) and turn it on

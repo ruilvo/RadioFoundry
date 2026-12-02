@@ -92,6 +92,7 @@ static void at_delay(uint32_t ms)
 static const at1846s_bus_t at_bus = {
 	.write = at_write,
 	.read = at_read,
+	.ctx = &rf_bus.bus,
 	.delay_ms = at_delay,
 };
 
@@ -695,9 +696,13 @@ static void tx_off(void)
 	drive_override = 0;
 	at1846s_set_state(&rf, AT1846S_STATE_IDLE);
 	at1846s_set_mode(&rf, AT1846S_MODE_FM);
-	at1846s_set_freq(&rf, rx_hz, rx_hz);
-	rx_tune(rx_hz);
-	apply_tone();
+	// A key-up refused before the first tune leaves rx_hz at 0: retuning to it would write the synthesizer and the
+	// tone registers for a channel that was never set
+	if (rx_hz != 0u) {
+		at1846s_set_freq(&rf, rx_hz, rx_hz);
+		rx_tune(rx_hz);
+		apply_tone();
+	}
 	at1846s_set_state(&rf, AT1846S_STATE_RX);
 	mode_now = RADIO_MODE_FM;
 }
@@ -833,11 +838,14 @@ static bool tx_dtmf(char digit)
 
 bool d878uvii_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool write)
 {
-	if (chip != 0 || reg > 0x7Fu) {
+	// The driver owns register 0x7F (the page latch) and keeps a cache per page, so a write that reached either would
+	// corrupt the page the cache believes it is on; and the cache would swallow a plain write it already holds, so a
+	// debug write goes out forced
+	if (chip != 0 || page > 1u || reg >= 0x7Fu) {
 		return false;
 	}
 	if (write) {
-		if (!at1846s_write(&rf, page, reg, (uint16_t)*val)) {
+		if (!at1846s_write_force(&rf, page, reg, (uint16_t)*val)) {
 			return false;
 		}
 	}

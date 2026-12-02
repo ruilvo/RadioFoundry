@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // ST7735 / HX8353-class TFT driver and the 0xFE/0xEF unlock variant (docs/spec/hardware-dm1701.md 9.2, 9.3)
+#include <stddef.h>
+
 #include "st7735.h"
 
 enum {
@@ -115,11 +117,17 @@ static void put_range(const st7735_bus_t *b, uint8_t c, uint16_t first, uint16_t
 	b->data(d, sizeof(d));
 }
 
-// Window of panel addresses, x1 and y1 exclusive, followed by RAMWR
-static void set_window(const st7735_bus_t *b, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
+// Window of panel addresses, x1 and y1 exclusive, followed by RAMWR. A transposed panel takes y on the column-address
+// register and x on the row-address one
+static void set_window(const st7735_bus_t *b, bool transpose, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
 {
-	put_range(b, CMD_CASET, x0, x1 - 1);
-	put_range(b, CMD_RASET, y0, y1 - 1);
+	if (transpose) {
+		put_range(b, CMD_CASET, y0, y1 - 1);
+		put_range(b, CMD_RASET, x0, x1 - 1);
+	} else {
+		put_range(b, CMD_CASET, x0, x1 - 1);
+		put_range(b, CMD_RASET, y0, y1 - 1);
+	}
 	b->cmd(CMD_RAMWR);
 }
 
@@ -133,19 +141,26 @@ void st7735_init(const st7735_t *p)
 	b->reset(false);
 	b->delay_ms(20);
 	b->reset(true);
-	b->delay_ms(20);
+	// The controller needs 120 ms after its reset is released before it takes a command: a shorter wait leaves the
+	// first ones on the wire unheard and the panel comes up in whatever state its power-on left
+	b->delay_ms(120);
 
 	b->begin();
-	if (type <= 1) {
-		run_table(b, init_st7735, sizeof(init_st7735));
+	if (p->init != NULL) {
+		// The board's own sequence, which opens the sleep, sets the pixel format and the address order itself
+		run_table(b, p->init, p->init_len);
 	} else {
-		run_table(b, init_unlock_a, sizeof(init_unlock_a));
-		cmd1(b, 0xFD, type == 2 ? 0x4F : 0x40);
-		run_table(b, init_unlock_b, sizeof(init_unlock_b));
+		if (type <= 1) {
+			run_table(b, init_st7735, sizeof(init_st7735));
+		} else {
+			run_table(b, init_unlock_a, sizeof(init_unlock_a));
+			cmd1(b, 0xFD, type == 2 ? 0x4F : 0x40);
+			run_table(b, init_unlock_b, sizeof(init_unlock_b));
+		}
+		cmd1(b, CMD_MADCTL, madctl_by_type[type] ^ p->madctl_xor);
+		cmd1(b, CMD_COLMOD, 0x05);	// 16 bits per pixel
+		b->cmd(CMD_SLPOUT);
 	}
-	cmd1(b, CMD_MADCTL, madctl_by_type[type] ^ p->madctl_xor);
-	cmd1(b, CMD_COLMOD, 0x05);	// 16 bits per pixel
-	b->cmd(CMD_SLPOUT);
 	b->end();
 	b->delay_ms(120);
 
@@ -165,8 +180,20 @@ void st7735_write_rows(const st7735_t *p, const uint16_t *fb, uint16_t y0, uint1
 		return;
 	}
 	b->begin();
-	set_window(b, p->col_offset, p->row_offset + y0, p->col_offset + p->width, p->row_offset + y1);
-	b->pixels(fb + (uint32_t)y0 * p->width, (uint32_t)(y1 - y0) * p->width, is_bgr(p));
+	if (p->transpose) {
+		// A column of the band at a time: the window's pixels run down the panel's column address, which is the
+		// frame buffer's y
+		set_window(b, true, 0, y0, p->width, y1);
+		for (uint32_t x = 0; x < p->width; x++) {
+			for (uint32_t y = y0; y < y1; y++) {
+				uint16_t v = fb[y * p->width + x];
+				b->pixels(&v, 1, is_bgr(p));
+			}
+		}
+	} else {
+		set_window(b, false, p->col_offset, p->row_offset + y0, p->col_offset + p->width, p->row_offset + y1);
+		b->pixels(fb + (uint32_t)y0 * p->width, (uint32_t)(y1 - y0) * p->width, is_bgr(p));
+	}
 	b->end();
 }
 
@@ -183,15 +210,31 @@ void st7735_write_rows_indexed(const st7735_t *p, const uint8_t *fb, const uint1
 		return;
 	}
 	b->begin();
-	set_window(b, p->col_offset, p->row_offset + y0, p->col_offset + p->width, p->row_offset + y1);
-	for (uint32_t y = y0; y < y1; y++) {
-		const uint8_t *row = fb + y * stride;
-		for (uint32_t x = 0; x < p->width;) {
-			uint32_t n = 0;
-			for (; n < sizeof(chunk) / sizeof(chunk[0]) && x < p->width; n++, x++) {
-				chunk[n] = palette[(row[x >> 1] >> ((x & 1u) ? 0 : 4)) & 0x0Fu];
+	if (p->transpose) {
+		// A column of the band at a time: the window's pixels run down the panel's column address, which is the
+		// frame buffer's y
+		set_window(b, true, 0, y0, p->width, y1);
+		for (uint32_t x = 0; x < p->width; x++) {
+			const uint8_t shift = (x & 1u) ? 0 : 4;
+			for (uint32_t y = y0; y < y1;) {
+				uint32_t n = 0;
+				for (; n < sizeof(chunk) / sizeof(chunk[0]) && y < y1; n++, y++) {
+					chunk[n] = palette[(fb[y * stride + (x >> 1)] >> shift) & 0x0Fu];
+				}
+				b->pixels(chunk, n, is_bgr(p));
 			}
-			b->pixels(chunk, n, is_bgr(p));
+		}
+	} else {
+		set_window(b, false, p->col_offset, p->row_offset + y0, p->col_offset + p->width, p->row_offset + y1);
+		for (uint32_t y = y0; y < y1; y++) {
+			const uint8_t *row = fb + y * stride;
+			for (uint32_t x = 0; x < p->width;) {
+				uint32_t n = 0;
+				for (; n < sizeof(chunk) / sizeof(chunk[0]) && x < p->width; n++, x++) {
+					chunk[n] = palette[(row[x >> 1] >> ((x & 1u) ? 0 : 4)) & 0x0Fu];
+				}
+				b->pixels(chunk, n, is_bgr(p));
+			}
 		}
 	}
 	b->end();
@@ -211,7 +254,7 @@ void st7735_fill_raw(const st7735_t *p, uint16_t x0, uint16_t y0, uint16_t x1, u
 	}
 	left = (uint32_t)(x1 - x0) * (y1 - y0);
 	b->begin();
-	set_window(b, x0, y0, x1, y1);
+	set_window(b, p->transpose, x0, y0, x1, y1);
 	while (left > 0) {
 		uint32_t n = left < 32 ? left : 32;
 		b->pixels(chunk, n, is_bgr(p));

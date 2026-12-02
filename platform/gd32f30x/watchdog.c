@@ -37,8 +37,10 @@ static void load(uint32_t psc, uint32_t rld)
 void hal_watchdog_start(void)
 {
 	DBG_CTL0 |= DBG_CTL0_FWDGT_HOLD;	// stopped while a debugger halts the core
-	FWDGT_CTL = KEY_START;
+	// The prescaler and reload first, then the start: key 0xCCCC begins counting from the reset values, and a start
+	// ahead of the load would run a window 4095 counts long at /4 before the real one lands
 	load(PSC_DIV64, RELOAD - 1u);
+	FWDGT_CTL = KEY_START;
 	running = true;
 	timeout_ms = TIMEOUT_MS;
 }

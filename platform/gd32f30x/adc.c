@@ -14,6 +14,7 @@
 
 static bool ready;
 #define STREAM_DMA_CH	4u
+#define CAL_SPINS	100000u	// the calibration bits finish in a few ADC clocks; this only bounds a dead peripheral
 
 // Calibrate ADC b (on, its clock on) and leave it on
 static void calibrate(uint32_t b)
@@ -21,10 +22,10 @@ static void calibrate(uint32_t b)
 	ADC_CTL1(b) |= ADC_CTL1_ADCON;
 	hal_delay_ms(1);
 	ADC_CTL1(b) |= ADC_CTL1_RSTCLB;
-	while (ADC_CTL1(b) & ADC_CTL1_RSTCLB) {
+	for (uint32_t i = 0; i < CAL_SPINS && (ADC_CTL1(b) & ADC_CTL1_RSTCLB); i++) {
 	}
 	ADC_CTL1(b) |= ADC_CTL1_CLB;
-	while (ADC_CTL1(b) & ADC_CTL1_CLB) {
+	for (uint32_t i = 0; i < CAL_SPINS && (ADC_CTL1(b) & ADC_CTL1_CLB); i++) {
 	}
 }
 

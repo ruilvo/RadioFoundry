@@ -89,23 +89,48 @@ static const st7735_bus_t bus = {
 	.delay_ms = hal_delay_ms,
 };
 
-// The panel's start-up addresses x 0..159 and y 0..127 in landscape with MADCTL 0x88 (MY | MX | BGR). The driver's type
-// 0 writes 0xA0, so the exclusive bits are 0x28; the orientation has not been checked on a panel yet
+// This panel's power-up sequence: its frame rate, power, VCOM and gamma are its own, not the dm1701 table the driver
+// ships, and it reads the pixel format as 0x55 rather than 0x05. 0x00 then a count is a pause, as in the driver's tables
+static const uint8_t panel_init[] = {
+	0x11, 0,					// sleep out
+	0x00, 120,
+	0xB1, 3, 0x01, 0x01, 0x01,			// frame rate, normal
+	0xB2, 3, 0x01, 0x01, 0x01,			// frame rate, idle
+	0xB3, 6, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,	// frame rate, partial
+	0xB4, 1, 0x03,					// inversion control
+	0xC0, 3, 0x28, 0x08, 0x84,			// power control 1..5
+	0xC1, 1, 0xC0,
+	0xC2, 2, 0x0C, 0x00,
+	0xC3, 2, 0x8C, 0x2A,
+	0xC4, 2, 0x8A, 0xEE,
+	0xC5, 1, 0x0C,					// VCOM
+	0x36, 1, 0x88,					// MY and BGR: the memory walks y on the column address and x on the row one
+	0xE0, 16, 0x05, 0x1A, 0x0C, 0x0E, 0x3A, 0x34, 0x2D, 0x2F, 0x2D, 0x2A, 0x2F, 0x3C, 0x00, 0x01, 0x02, 0x10,
+	0xE1, 16, 0x04, 0x1B, 0x0D, 0x0E, 0x2D, 0x29, 0x24, 0x29, 0x28, 0x26, 0x31, 0x3B, 0x00, 0x00, 0x03, 0x12,
+	0x3A, 1, 0x55,					// 16 bits a pixel
+	0x00, 200,
+};
+
+// The panel's start-up addresses y 0..127 on the column register and x 0..159 on the row register (MADCTL 0x88, MY |
+// BGR), so the frame buffer's axes are the controller's the other way round: transpose
 static const st7735_t panel = {
 	.bus = &bus,
 	.type = 0,
-	.madctl_xor = 0x28,
 	.width = LCD_W,
 	.height = LCD_H,
+	.transpose = true,
+	.init = panel_init,
+	.init_len = sizeof(panel_init),
 };
 
 // The strap on PB11, read twice before the pin drives the panel's reset: high on both reads is one panel revision, low
-// on both the other, and the two disagreeing (nothing fitted, or a floating line) reads as the common one
+// on both the other, and the two disagreeing (nothing fitted, or a floating line) reads as the common one. The pull is
+// down, so a board with no strap fitted reads low and the common revision; a pull-up would read high on nothing at all
 static bool read_panel_variant(void)
 {
 	uint8_t high = 0;
 
-	mcu_pin_in(PIN_LCD_RESET, MCU_PULL_UP);
+	mcu_pin_in(PIN_LCD_RESET, MCU_PULL_DOWN);
 	hal_delay_ms(2);
 	high += mcu_pin_read(PIN_LCD_RESET);
 	hal_delay_ms(50);

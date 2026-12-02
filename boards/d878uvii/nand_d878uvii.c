@@ -21,18 +21,26 @@ static void chip_select(bool active)
 	mcu_pin_write(PIN_NAND_CS, !active);
 }
 
-// Mode 0, MSB first: data out while the clock is low, sampled on the rising edge. GPIO stores at 120 MHz keep each
-// half period well above the chip's 7.5 ns minimum
+// Mode 0, MSB first: data out while the clock is low, sampled on the rising edge. Each half period is a GPIO store at
+// 120 MHz, but a store is not a wait: the chip needs its 7.5 ns and the flash its own read delay before MISO means
+// anything, so a few NOPs hold the edge
+static inline void settle(void)
+{
+	__asm volatile("nop\n\tnop\n\tnop\n\tnop");
+}
+
 static uint8_t xfer_byte(uint8_t out)
 {
 	uint8_t in = 0;
 	for (uint8_t m = 0x80; m != 0; m >>= 1) {
 		mcu_pin_write(PIN_NAND_MOSI, (out & m) != 0);
 		mcu_pin_write(PIN_NAND_CLK, true);
+		settle();
 		if (mcu_pin_read(PIN_NAND_MISO)) {
 			in |= m;
 		}
 		mcu_pin_write(PIN_NAND_CLK, false);
+		settle();
 	}
 	return in;
 }

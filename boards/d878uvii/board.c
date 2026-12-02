@@ -180,6 +180,9 @@ void board_rf_safe(void)
 void board_early_init(void)
 {
 	mcu_clock_init(CRYSTAL_HZ, CORE_HZ);
+	// The hold on the power rail is asserted before anything else can relax it: without it the radio falls off the
+	// moment the knob's own contact stops carrying it, which is mid-start
+	mcu_pin_out(PIN_POWER_HOLD, true, false);
 	// PA13 and PA14 are keys and PB3/PB4 are the RF bus, so the SWJ port is off for good: no debugger, and no key
 	// that a debug probe can hold down. The bootloader is entered from the power-on key combination instead
 	mcu_swd_release();

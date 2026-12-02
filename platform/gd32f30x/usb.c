@@ -19,15 +19,21 @@ __attribute__((weak)) void board_usb_pullup(bool on)
 void usb_port_init(void)
 {
 	gd32_pin_in(GPIOA, GD32_PIN(11) | GD32_PIN(12), GD32_PULL_NONE);	// the core takes the pins when enabled
+	// Held down until the device is set up: the host samples D+ the moment it goes up, and a pull-up raised ahead of
+	// the core's own initialisation has some hosts latch a half-set-up device and never look again (dcd_connect
+	// raises it from tud_init)
+	board_usb_pullup(false);
 	RCU_APB1EN |= RCU_APB1EN_USBDEN;
 	(void)RCU_APB1EN;
 	// The bootloader may have left the core running: start from reset values
 	RCU_APB1RST |= RCU_APB1RST_USBDRST;
 	RCU_APB1RST &= ~RCU_APB1RST_USBDRST;
+	// The transceiver's own start-up after that reset: a microsecond or two before its pins mean anything
+	for (volatile uint32_t i = 0; i < 200u; i++) {
+	}
 
 	NVIC_SetPriority(USBD_HP_CAN0_TX_IRQn, USBD_PRIORITY);
 	NVIC_SetPriority(USBD_LP_CAN0_RX0_IRQn, USBD_PRIORITY);
-	board_usb_pullup(true);
 	// TinyUSB enables the interrupts itself (dcd_int_enable) once the core is set up
 }
 

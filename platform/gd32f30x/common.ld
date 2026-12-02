@@ -15,7 +15,7 @@ _Min_Stack_Size = 0x800;	/* main stack: start-up and interrupts */
 
 SECTIONS
 {
-	.isr_vector : { . = ALIGN(4); KEEP(*(.isr_vector)) . = ALIGN(4); } >FLASH
+	.isr_vector : ALIGN(512) { . = ALIGN(4); KEEP(*(.isr_vector)) . = ALIGN(4); } >FLASH
 
 	.text :
 	{

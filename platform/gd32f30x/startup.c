@@ -171,6 +171,9 @@ __attribute__((section(".isr_vector"), used)) const vector_t gd32_vectors[16 + G
 
 __attribute__((noreturn)) void Reset_Handler(void)
 {
+	// The bootloader may hand over with the free watchdog already running and near its last count: feed it before
+	// anything else, including the .data copy that a slow boot would otherwise spend the window on
+	FWDGT_CTL = 0xAAAAu;
 	// The bootloader jumps here with its own vector table and maybe its interrupts still set up
 	__disable_irq();
 	SysTick->CTRL = 0;

@@ -49,6 +49,9 @@ static void backlight_pwm_init(void)
 	MCU_TIM8_CCR2 = BL_PERIOD + 1u;		// the complementary output low: off
 	MCU_TIM8_CCMR1 = MCU_TIM8_CCMR1_OC2_PWM1 | MCU_TIM8_CCMR1_OC2PE;
 	MCU_TIM8_CCER = MCU_TIM8_CCER_CC2NE;
+	// The advanced timer's main output enable, or the complementary output never leaves the timer: this pin stays
+	// dark without it however the duty is set
+	MCU_TIM8_CCHP = MCU_TIM8_CCHP_MOE;
 	MCU_TIM8_EGR = MCU_TIM_EGR_UG;
 	MCU_TIM8_CR1 = MCU_TIM_CR1_ARPE | MCU_TIM_CR1_CEN;
 	mcu_pin_af(PIN_BACKLIGHT, 0u, false);

@@ -141,13 +141,16 @@ down.
 ## 4. Display
 
 An ST7735S-class controller behind an 8-bit 8080 bus, 160x128 addressed. The board's `st7735_bus_t` writes a byte,
-strobes **PB13** low three times and high twice, and the driver sends the high byte first. `MADCTL` is 0x88 in the
-vendor firmware, which the driver reaches with `madctl_xor = 0x28`.
+strobes **PB13** low three times and high twice, and the driver sends the high byte first. `MADCTL` is 0x88 (MY | BGR),
+so the controller walks the 128-line axis on the column-address register `0x2A` and the 160-line one on the row-address
+register `0x2B`: the frame buffer's y is the panel's column and its x the panel's row, and a window's pixels run down a
+column. The driver's `transpose` flag is set for it.
 
 The vendor init is `SLPOUT` + 120 ms, `B1`/`B2`/`B3` = 01 01 01, `B4` = 03, `C0` = 28 08 84, `C1` = C0, `C2` = 0C 00,
 `C3` = 8C 2A, `C4` = 8A EE, `C5` = 0C, `MADCTL` 0x88, the `E0`/`E1` gamma pair, `COLMOD` = 0x55, then a window of
-0x2A end 0x80 and 0x2B end 0xA0. It ends with `DISPON` off (command 0x28): the path that switches the panel on is not
-known, so the board sends the driver's default.
+0x2A end 0x80 and 0x2B end 0xA0. That sequence is the board's own `st7735_t.init` table: the driver's built-in tables
+are for other panels and send `COLMOD` 0x05, which this controller reads as a different pixel format and renders as
+garbage. The board turns the display on with `0x29` after clearing it.
 
 **Panel variants.** Two panel builds exist. PB11 reads a strap before it becomes the reset output, and that decides
 the backlight curve: the vendor keeps six levels per variant, `{0, 40, 120, 400, 1300, 4095}` and
@@ -274,8 +277,8 @@ what the radio's version text carries. Only that name installs this board's imag
 
 ## 12. Open items
 
-- Nothing has run on a radio. The display's orientation, the panel strap's meaning and the backlight curve are the
-  first things to check, then the key matrix.
+- The board boots RadioFoundry, enumerates on USB and draws its screen. Still to check on a radio: the panel strap's
+  meaning and the backlight curve, then the key matrix.
 - The AT1846S N/S revision choice, the per-band transmit filters (GPIO5, GPIO7) and the receive front-end switches
   (GPIO0, GPIO4) are not driven yet: the chip's tuning table covers the frequency but not the RF board's routing.
 - The shaped ramp (high and turbo) has the vendor's timings but has not been checked keyed; the DMR gate timings in

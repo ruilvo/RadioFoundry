@@ -160,6 +160,7 @@ static inline uint32_t rcu_pllmf(uint32_t mul)
 
 #define RCU_AHBEN_DMA0EN	(1u << 0)
 #define RCU_AHBEN_DMA1EN	(1u << 1)
+#define RCU_AHBEN_FMCSPEN	(1u << 4)
 #define RCU_APB2EN_AFEN		(1u << 0)
 #define RCU_APB2EN_PAEN		(1u << 2)	// PA..PG: bits 2..8
 #define RCU_APB2EN_ADC0EN	(1u << 9)
@@ -206,8 +207,12 @@ static inline uint32_t rcu_pllmf(uint32_t mul)
 #define BKP_BASE		0x40006C00u
 #define BKP_DATA(n)		(*(volatile uint32_t *)(BKP_BASE + ((n) < 10u ? 0x04u + 4u * (n) : 0x40u + 4u * ((n) - 10u))))
 
-// FMC: the flash controller (the wait states are automatic on the GD32F30x: the code area runs with no waits)
+// FMC: the flash controller. WSCNT is the number of wait states a read of the flash costs, and it has to suit the core
+// clock: too few of them and the fetch returns the wrong instruction (GD32F30x user manual, FMC chapter)
 #define FMC_BASE		0x40022000u
+#define FMC_WS			GD32_REG(FMC_BASE + 0x00u)
+#define FMC_WS_WSCNT_MASK	(7u << 0)
+#define FMC_WS_WSCNT(n)		((uint32_t)(n) << 0)
 
 // GPIO: per pin four bits in CTL0 (pins 0-7) and CTL1 (8-15): MD[1:0] (0 input, 1 output 10 MHz, 2 output 2 MHz, 3
 // output 50 MHz) and CTL[1:0] (input: 0 analog, 1 floating, 2 pull up or down by OCTL; output: 0 push-pull,
@@ -269,6 +274,7 @@ typedef struct {
 #define TIMER_CH0CV(b)		GD32_REG((b) + 0x34u)
 #define TIMER_CH1CV(b)		GD32_REG((b) + 0x38u)
 #define TIMER_CH3CV(b)		GD32_REG((b) + 0x40u)
+#define TIMER_CCHP(b)		GD32_REG((b) + 0x44u)	// an advanced timer's break, dead time and main outputs
 #define TIMER_CTL0_CEN		(1u << 0)
 #define TIMER_CTL0_UPS		(1u << 2)	// only an overflow raises the update interrupt, not SWEVG
 #define TIMER_CTL0_SPM		(1u << 3)	// single pulse: the counter stops at the update
@@ -280,6 +286,7 @@ typedef struct {
 #define TIMER_CHCTL0_CH1_PRELOAD	(1u << 11)
 #define TIMER_CHCTL2_CH1EN	(1u << 4)
 #define TIMER_CHCTL2_CH1NEN	(1u << 6)	// CH1's complementary output (an advanced timer)
+#define TIMER_CCHP_MOE		(1u << 15)	// the advanced timer's main output enable: nothing leaves without it
 #define TIMER_CHCTL1_CH3_PWM1	(7u << 12)	// CH3 compare mode 111: PWM mode 1
 #define TIMER_CHCTL1_CH3_PRELOAD	(1u << 11)
 #define TIMER_CHCTL2_CH3EN	(1u << 12)
@@ -337,6 +344,7 @@ typedef struct {
 #define DAC_CTL_DEN0		(1u << 0)
 #define DAC_CTL_DBOFF0		(1u << 1)
 #define DAC_CTL_DEN1		(1u << 16)
+#define DAC_CTL_DBOFF1		(1u << 17)
 
 // ADC0: regular sequence, the layout of the STM32F1's ADC
 #define ADC0_BASE		0x40012400u
