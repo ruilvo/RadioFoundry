@@ -373,7 +373,6 @@ static void tune_pwm_init(void)
 	MCU_TIM_CR1(TUNE_TIMER) = MCU_TIM_CR1_ARPE | MCU_TIM_CR1_CEN;
 	mcu_pin_af(PIN_RX_TUNE, 0u, false);
 	mcu_dac_init(1);
-	mcu_dac_write(1, 0);
 }
 
 static void rx_tune(uint32_t hz)
@@ -385,6 +384,41 @@ static void rx_tune(uint32_t hz)
 	}
 	rx_tune_word = v;
 	MCU_TIM_CCR1(TUNE_TIMER) = v;
+}
+
+// ---- The RF board's band path ----
+//
+// The transceiver's own GPIO pins switch the RF board (docs/spec/hardware-d878uvii.md 7): GPIO0 the receive front end
+// above 300 MHz and GPIO4 the one below it, GPIO5 the transmit path above 300 MHz and GPIO7 the 165-300 MHz filter.
+// Register 0x1F holds two bits per pin, 2 * pin, and 11 drives a pin high, 10 low; GPS power is the field pair that
+// proved it on a radio. A band is therefore one pin high and the other low, and nothing else writes those fields after
+// the driver's start-up table
+#define PATH_SPLIT_HZ		300000000u
+#define GPIO_FIELD(pin)		(3u << (2u * (pin)))
+#define GPIO_HIGH		3u
+#define GPIO_LOW		2u
+#define GPIO_RX_ABOVE		0u	// the receive front end above 300 MHz
+#define GPIO_RX_BELOW		4u	// the one below it
+#define GPIO_TX_ABOVE		5u	// the transmit path above 300 MHz
+#define GPIO_TX_BELOW		7u	// the 165-300 MHz transmit filter
+
+static void band_path(uint8_t above_pin, uint8_t below_pin, bool above)
+{
+	uint8_t on = above ? above_pin : below_pin;
+	uint8_t off = above ? below_pin : above_pin;
+
+	at1846s_modify(&rf, 0, 0x1F, (uint16_t)~(GPIO_FIELD(above_pin) | GPIO_FIELD(below_pin)),
+		       (uint16_t)((GPIO_HIGH << (2u * on)) | (GPIO_LOW << (2u * off))));
+}
+
+// Both pairs follow the frequency in use, so neither is left switching the path of the last transmission while the
+// radio receives on another band
+static void band_select(uint32_t hz)
+{
+	bool above = hz >= PATH_SPLIT_HZ;
+
+	band_path(GPIO_RX_ABOVE, GPIO_RX_BELOW, above);
+	band_path(GPIO_TX_ABOVE, GPIO_TX_BELOW, above);
 }
 
 // ---- The 878's own AT1846S settings ----
@@ -561,11 +595,12 @@ static void init(void)
 	rfbus_3w_attach(&rf_bus, &rf_pins);
 	rf_setup();
 
-	// The reference oscillator's trim and the receive front end
+	// The reference oscillator's trim and the receive front end: the trim lands in DAC1, so it is written after the
+	// PWM set-up has enabled that channel
 	cal_load();
+	tune_pwm_init();
 	ref_trim_word = rf_ref_trim(&cal);
 	mcu_dac_write(1, ref_trim_word);
-	tune_pwm_init();
 	burst_init();
 
 #if CONFIG_BCAST_FM
@@ -626,6 +661,7 @@ static bool rx(uint32_t hz, radio_bw_t bw, const subtone_t *tone)
 	at1846s_set_bandwidth(&rf, bw == RADIO_BW_12K5 ? AT1846S_BW_12K5 : AT1846S_BW_25K);
 	at1846s_set_mode(&rf, AT1846S_MODE_FM);
 	at1846s_set_freq(&rf, hz, hz);
+	band_select(hz);
 	RF_TABLE(rx_table);	// the receive IF filter, audio path and DAC gain
 	rx_tune(hz);
 	apply_tone();
@@ -655,6 +691,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 	power_level = power;
 	at1846s_set_state(&rf, AT1846S_STATE_IDLE);
 	at1846s_set_bandwidth(&rf, bw == RADIO_BW_12K5 ? AT1846S_BW_12K5 : AT1846S_BW_25K);
+	band_select(hz);
 
 	if (mode_now == RADIO_MODE_FM) {
 		at1846s_set_mode(&rf, AT1846S_MODE_FM);

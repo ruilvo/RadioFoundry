@@ -326,6 +326,13 @@ bool d878uvii_diag_line(uint8_t i, char *buf, uint8_t len)
 			} else {
 				put(&o, "?");
 			}
+			// The RF board's band path: a receive and a transmit pin each (hardware-d878uvii.md 7)
+			put(&o, " 1f ");
+			if (d878uvii_chip_reg(0, 0, 0x1F, &v, false)) {
+				put_x(&o, v, 4);
+			} else {
+				put(&o, "?");
+			}
 		}
 		break;
 	}
