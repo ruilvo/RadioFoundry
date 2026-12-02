@@ -57,7 +57,8 @@ static bool xfer(const uint8_t *tx, uint8_t *rx, uint32_t len)
 }
 
 static const spi_bus_t bus = { .select = chip_select, .xfer = xfer };
-// 2 KB pages with 64 spare bytes (on-die ECC on, its default), 64 pages per block, 2048 blocks
+// 2 KB pages with 64 spare bytes (on-die ECC on, its default), 64 pages per block. The block count is what the chip
+// states about itself (d878uvii_nand_init): the 2048 below is the 2 Gbit part this board was brought up on
 static spi_nand_t nand = {
 	.bus = &bus,
 	.page_size = 2048,
@@ -81,6 +82,23 @@ _Static_assert(D878UVII_NAND_IDDB_FIRST + D878UVII_NAND_IDDB_BLOCKS == D878UVII_
 static bool ready;
 static SemaphoreHandle_t lock;
 
+// Blocks the chip states about itself, or those of the 2 Gbit part the radio mounts when its parameter page says
+// nothing: the two device codes that answer there are the 2 Gbit parts
+#define MFR_KIOXIA	0x98u
+#define DEVICE_2GBIT_A	0xCBu
+#define DEVICE_2GBIT_B	0xEBu
+#define BLOCKS_2GBIT	2048u
+
+static uint16_t chip_blocks(void)
+{
+	spi_nand_geometry_t g;
+	if (spi_nand_read_geometry(&nand, &g)) {
+		return (uint16_t)g.blocks;
+	}
+	return nand.manufacturer == MFR_KIOXIA && (nand.device == DEVICE_2GBIT_A || nand.device == DEVICE_2GBIT_B) ?
+		BLOCKS_2GBIT : 0u;
+}
+
 void d878uvii_nand_lock(void)
 {
 	if (lock != NULL && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
@@ -95,6 +113,18 @@ void d878uvii_nand_unlock(void)
 	}
 }
 
+#if CONFIG_NAND_STORAGE
+// RadioFoundry's ranges as the layers see them (nand_dev_t): blocks and pages from the range's first block, the range
+// in ctx. The driver's write window refuses anything outside both as well. Where they start is decided at start-up
+// (d878uvii_nand_init): at the top of whatever chip is fitted
+typedef struct {
+	uint16_t first, blocks;
+} range_t;
+
+static range_t sectors_range = { D878UVII_NAND_RFOUNDRY_FIRST, D878UVII_NAND_RFOUNDRY_BLOCKS };
+static range_t iddb_range = { D878UVII_NAND_IDDB_FIRST, D878UVII_NAND_IDDB_BLOCKS };
+#endif
+
 bool d878uvii_nand_init(void)
 {
 	if (lock == NULL) {
@@ -106,8 +136,34 @@ bool d878uvii_nand_init(void)
 	mcu_pin_in(PIN_NAND_MISO, MCU_PULL_UP);
 	d878uvii_nand_lock();
 	ready = spi_nand_probe(&nand);
+	if (ready) {
+		uint16_t blocks = chip_blocks();
+		// Nothing says how big the chip is: refuse to read or write rather than run off the end of it or into the
+		// blocks above it, which on a smaller part hold whatever the radio's own firmware put there
+		nand.blocks = blocks;
+#if CONFIG_NAND_STORAGE
+		if (blocks >= D878UVII_NAND_IDDB_BLOCKS + D878UVII_NAND_RFOUNDRY_BLOCKS) {
+			// The same two ranges at the top of this chip: the sectors' 32 blocks, and the ID database's 224 below
+			// them, so a 1 Gbit part keeps them inside its own array
+			sectors_range.first = (uint16_t)(blocks - D878UVII_NAND_RFOUNDRY_BLOCKS);
+			iddb_range.first = (uint16_t)(blocks - D878UVII_NAND_RFOUNDRY_BLOCKS - D878UVII_NAND_IDDB_BLOCKS);
+			nand.write_first = iddb_range.first;
+			nand.write_blocks = D878UVII_NAND_IDDB_BLOCKS + D878UVII_NAND_RFOUNDRY_BLOCKS;
+		} else {
+			sectors_range.blocks = 0;
+			iddb_range.blocks = 0;
+			nand.write_first = 0;
+			nand.write_blocks = 0;
+		}
+#endif
+	}
 	d878uvii_nand_unlock();
 	return ready;
+}
+
+uint16_t d878uvii_nand_blocks(void)
+{
+	return (uint16_t)(ready ? nand.blocks : 0);
 }
 
 bool d878uvii_nand_ready(void)
@@ -137,15 +193,6 @@ bool d878uvii_nand_read_any(uint32_t addr, void *buf, uint32_t len, uint32_t *ec
 }
 
 #if CONFIG_NAND_STORAGE
-// RadioFoundry's ranges as the layers see them (nand_dev_t): blocks and pages from the range's first block, the range
-// in ctx. The driver's write window refuses anything outside both as well
-typedef struct {
-	uint16_t first, blocks;
-} range_t;
-
-static const range_t sectors_range = { D878UVII_NAND_RFOUNDRY_FIRST, D878UVII_NAND_RFOUNDRY_BLOCKS };
-static const range_t iddb_range = { D878UVII_NAND_IDDB_FIRST, D878UVII_NAND_IDDB_BLOCKS };
-
 #define PPB		64u
 #define MAX_CHUNKS	2u
 

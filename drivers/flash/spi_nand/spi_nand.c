@@ -197,6 +197,66 @@ bool spi_nand_read_uid(spi_nand_t *nand, uint8_t id[SPI_NAND_UID_LEN])
 	return found && restored;
 }
 
+// The parameter page: page 1 with IDR_E set, the same walk as the ID page (Kioxia data sheet 4.15). Its three copies
+// sit 256 bytes apart and carry the geometry as little-endian words: page size, pages per block, blocks per logical
+// unit, logical units. A copy that reads all 0x00 or all 0xFF is no copy, and the three agreeing on every field is what
+// makes the answer trustworthy
+#define PARAM_COPIES		3u
+#define PARAM_STRIDE		256u
+#define PARAM_BYTES		64u
+#define PARAM_PAGE_SIZE		32u
+#define PARAM_PPB		36u
+#define PARAM_BLOCKS_LUN	40u
+#define PARAM_LUNS		44u
+
+static uint32_t le32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static bool power_of_two(uint32_t v)
+{
+	return v != 0 && (v & (v - 1u)) == 0;
+}
+
+bool spi_nand_read_geometry(spi_nand_t *nand, spi_nand_geometry_t *out)
+{
+	const uint8_t hdr[4] = { CMD_PAGE_READ, 0x00, 0x00, 0x01 };
+	uint8_t config, status, copy[PARAM_BYTES];
+	uint32_t field[PARAM_COPIES][4];
+	if (!spi_nand_get_feature(nand, SPI_NAND_FEATURE_CONFIG, &config)) {
+		return false;
+	}
+	nand->cached = SPI_NAND_NO_PAGE;	// the cache is about to hold the parameter page
+	bool ok = spi_nand_set_feature(nand, SPI_NAND_FEATURE_CONFIG, (uint8_t)(config | CONFIG_IDR_E)) &&
+		  command(nand, hdr, sizeof(hdr), NULL, 0) && wait_ready(nand, PAGE_READ_POLLS, &status);
+	// A page too small to hold the three copies carries the first one only (no real part does: the smallest is 512)
+	uint32_t copies = nand->page_size >= PARAM_STRIDE * PARAM_COPIES ? PARAM_COPIES : 1u;
+	for (uint32_t c = 0; ok && c < copies; c++) {
+		ok = read_cache(nand, (uint16_t)(c * PARAM_STRIDE), copy, sizeof(copy));
+		field[c][0] = le32(&copy[PARAM_PAGE_SIZE]);
+		field[c][1] = le32(&copy[PARAM_PPB]);
+		field[c][2] = le32(&copy[PARAM_BLOCKS_LUN]);
+		field[c][3] = le32(&copy[PARAM_LUNS]);
+	}
+	// Back to the normal array whatever happened: with IDR_E set, page reads return the ID and parameter pages
+	ok = spi_nand_set_feature(nand, SPI_NAND_FEATURE_CONFIG, config) && ok;
+	for (uint32_t c = 1; ok && c < copies; c++) {
+		for (uint32_t f = 0; f < 4; f++) {
+			ok = ok && field[c][f] == field[0][f];
+		}
+	}
+	ok = ok && power_of_two(field[0][0]) && power_of_two(field[0][1]) && field[0][2] != 0 && field[0][3] != 0 &&
+	     field[0][0] == nand->page_size && field[0][1] == nand->pages_per_block;
+	if (ok) {
+		out->page_size = field[0][0];
+		out->pages_per_block = field[0][1];
+		out->blocks = field[0][2] * field[0][3];
+		ok = out->blocks != 0 && out->blocks <= 0xFFFFu;
+	}
+	return ok;
+}
+
 static bool read_range(spi_nand_t *nand, uint32_t addr, void *buf, uint32_t len, uint32_t *ecc_failed)
 {
 	uint8_t *p = buf;

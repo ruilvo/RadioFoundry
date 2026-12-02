@@ -37,6 +37,7 @@ static struct {
 	bool gd;			// GigaDevice: read from cache takes a 3-byte address; ecc[] holds its 3-bit field
 	uint8_t lock, config;		// features 0xA0, 0xB0
 	uint8_t id_page[PAGE];		// what page 0 reads with IDR_E (0xB0 bit 6) set
+	uint8_t param_page[PAGE];	// what page 1 reads then: the geometry table
 	uint16_t next[BLOCKS];		// the next page that may be programmed in each block
 	bool worn[BLOCKS];		// programs and erases there report failure
 	uint32_t violations;		// programs twice or out of order
@@ -106,9 +107,10 @@ static void bus_select(bool active)
 			CHECK((chip.status & SPI_NAND_STATUS_OIP) == 0);
 			chip.page_reads++;
 			if (chip.config & 0x40u) {
-				CHECK(page == 0);	// the ID page; 1 would be the parameter page
+				CHECK(page <= 1);	// the ID page, and the parameter page
 				memset(chip.cache, 0xFF, sizeof(chip.cache));
-				memcpy(chip.cache, chip.id_page, sizeof(chip.id_page));
+				const uint8_t *src = page == 0 ? chip.id_page : chip.param_page;
+				memcpy(chip.cache, src, sizeof(chip.id_page));
 			} else {
 				memcpy(chip.cache, chip.array[page % PAGES], sizeof(chip.cache));
 			}
@@ -511,6 +513,38 @@ static void test_uid(void)
 	CHECK(chip.violations == 0);
 }
 
+static void test_geometry(void)
+{
+	spi_nand_t nand = fresh();
+	spi_nand_geometry_t g;
+	chip_reset();
+	CHECK(spi_nand_probe(&nand));
+	chip.config = 0x10;
+	// The geometry as the part states it: this model's page size and pages per block, and 8 blocks in one unit
+	chip.param_page[32] = PAGE;
+	chip.param_page[36] = PPB;
+	chip.param_page[40] = BLOCKS;
+	chip.param_page[44] = 1;
+	CHECK(spi_nand_read_geometry(&nand, &g) && g.page_size == PAGE && g.pages_per_block == PPB &&
+	      g.blocks == BLOCKS);
+	CHECK(chip.config == 0x10);
+	// Two logical units of four blocks: the same array
+	chip.param_page[40] = BLOCKS / 2;
+	chip.param_page[44] = 2;
+	CHECK(spi_nand_read_geometry(&nand, &g) && g.blocks == BLOCKS);
+	// A page size the board didn't give, and a field of zero: nothing is trusted
+	chip.param_page[32] = PAGE * 2;
+	CHECK(!spi_nand_read_geometry(&nand, &g));
+	chip.param_page[32] = PAGE;
+	chip.param_page[40] = 0;
+	CHECK(!spi_nand_read_geometry(&nand, &g));
+	// No parameter page at all (a part that has none reads all ones there)
+	memset(chip.param_page, 0xFF, sizeof(chip.param_page));
+	CHECK(!spi_nand_read_geometry(&nand, &g));
+	CHECK(chip.config == 0x10);
+	CHECK(chip.violations == 0);
+}
+
 int main(void)
 {
 	test_probe();
@@ -520,6 +554,7 @@ int main(void)
 	test_bad_blocks();
 	test_program();
 	test_uid();
+	test_geometry();
 	if (failures) {
 		printf("spiNandTest: %d failure(s)\n", failures);
 		return 1;

@@ -155,6 +155,9 @@ bool d878uvii_diag_line(uint8_t i, char *buf, uint8_t len)
 
 		put(&o, "flash nand ");
 		put_x(&o, d878uvii_nand_id(), 4);
+		put(&o, " ");
+		put_u(&o, d878uvii_nand_blocks());
+		put(&o, "b");
 		put(&o, copy == 'A' ? " cal A" : copy == 'B' ? " cal B" : " cal none");
 		break;
 	}

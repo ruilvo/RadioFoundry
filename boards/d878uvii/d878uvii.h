@@ -3,7 +3,7 @@
 // AT-D878UVII Plus board internals shared between its files
 //
 // The board's own key bits, named as the radio prints them: P1 and P2 on the front, PF1 and PF2 on the side and PF3 on
-// top. docs/spec/hardware-d878uvii.md 6 has the matrix.
+// top. docs/spec/hardware-d878uvii.md 3.2 has the matrix.
 #ifndef D878UVII_H
 #define D878UVII_H
 
@@ -84,7 +84,9 @@ void d878uvii_tone_beep(uint16_t hz, uint8_t level);	// hal_radio_t.beep_tone (t
 // --- SPI NAND (nand_d878uvii.c) ---
 // RadioFoundry's own block ranges, the only blocks it programs or erases, in the 256 MB the radio's own data doesn't use:
 // the top 32 blocks (4 MB) for the core's sectors, and the 224 blocks below them for the ID database (24 MB of data and
-// 32 spare blocks). The factory calibration at 0x02F60000 sits far below both and is never written
+// 32 spare blocks). The factory calibration at 0x02F60000 sits far below both and is never written.
+// The two block numbers are where those ranges start on the 2 Gbit part the radio was brought up on; the driver puts
+// them at the top of whatever is fitted, so a radio with the smaller 1 Gbit part keeps them inside its own chip
 #define D878UVII_NAND_RFOUNDRY_FIRST	2016u
 #define D878UVII_NAND_RFOUNDRY_BLOCKS	32u
 #define D878UVII_NAND_IDDB_FIRST	1792u
@@ -93,6 +95,9 @@ void d878uvii_tone_beep(uint16_t hz, uint8_t level);	// hal_radio_t.beep_tone (t
 bool d878uvii_nand_init(void);
 bool d878uvii_nand_ready(void);
 uint16_t d878uvii_nand_id(void);	// manufacturer << 8 | device, 0 if nothing answered
+// Blocks the chip has, as its parameter page states it (or the 2 Gbit part the board knows): 0 when nothing says, and
+// then nothing is read or written, since a capacity guessed wrong reads or programs another block's data
+uint16_t d878uvii_nand_blocks(void);
 bool d878uvii_nand_read(uint32_t addr, void *buf, uint32_t len);
 // The same with a page whose ECC failed passed on (spi_nand_read_any): the factory calibration's first page reads so
 bool d878uvii_nand_read_any(uint32_t addr, void *buf, uint32_t len, uint32_t *ecc_failed);

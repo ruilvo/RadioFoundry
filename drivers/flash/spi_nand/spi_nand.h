@@ -75,6 +75,16 @@ uint32_t spi_nand_size(const spi_nand_t *nand);
 // The chip's 16-byte unique ID (the ID page: Kioxia; other vendors differ). False if no copy checks out or the bus fails
 #define SPI_NAND_UID_LEN		16u
 bool spi_nand_read_uid(spi_nand_t *nand, uint8_t id[SPI_NAND_UID_LEN]);
+// What the chip says about its own size (the parameter page: Kioxia; other vendors differ). For a board that can't know
+// the part, so it can put its own ranges at the top of whatever is fitted instead of assuming one capacity. False if
+// the part has no parameter page, its copies disagree or the geometry isn't the page size and pages per block the
+// board gave
+typedef struct {
+	uint32_t page_size;
+	uint32_t pages_per_block;
+	uint32_t blocks;		// blocks per logical unit x logical units
+} spi_nand_geometry_t;
+bool spi_nand_read_geometry(spi_nand_t *nand, spi_nand_geometry_t *out);
 bool spi_nand_get_feature(spi_nand_t *nand, uint8_t addr, uint8_t *out);
 bool spi_nand_set_feature(spi_nand_t *nand, uint8_t addr, uint8_t value);
 // len bytes of one page from column (0 .. page_size + spare_size). False if the bus fails, the chip stays busy or ECC
