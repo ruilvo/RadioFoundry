@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The RadioFoundry Authors
+# The AT-D878UVII Plus's registry entry (tools/boards.py, docs/dev/adding-a-radio.md): everything the tools, CI, the
+# docs and the web site know about this radio. Build facts stay in board.mk and config.mk, the memory layout in
+# boards/d878uvii/memory.ld.
+#
+# This board is the Plus: the radio carries the Bluetooth and APRS daughterboard and has the APRS menu. The AT-D878UVII
+# without the Plus does not, and neither do the older AT-D878UV and AT-D868UV of this family. They are not this board.
+
+id = "d878uvii"
+name = "AnyTone AT-D878UVII Plus"
+maker = "AnyTone"
+model = "AT-D878UVII PLUS"
+also = ["AnyTone AT-D878UVII+"]
+kind = "handheld"
+# where the radio appears in the site's lists
+order = 10
+# the sixth character of the APRS tocall, APRDFP (docs/spec/aprs.md 4.2): one per radio, never reused
+aprs_tocall = "P"
+
+[docs]
+hardware = "docs/spec/hardware-d878uvii.md"
+install = "docs/user/02-installing.md"
+
+# One-line summaries for the site and the generated tables
+[hardware]
+cpu = "GD32F303"
+bands = "136-174 / 400-480 MHz"
+power = "up to 7 W"
+display = "1.77\" color, 160 × 128"
+gallery = "160x128"
+# one volume knob, a potentiometer on an ADC channel
+knobs = 1
+clock = { rtc = "unknown", note = "the GD32F303 RTC; whether a crystal and a backup supply are fitted is not known" }
+# The model the radio names itself: the update mode answers D878UV2, and the same name is what its version text carries
+variant_pattern = '(D878UV[0-9A-Z]*)'
+variant_check = "Menu > Settings > Radio Info, or the model name the CPS reads: D878UV2. The Plus has the Bluetooth menu and the APRS item on the daughterboard; the AT-D878UVII without the Plus has neither, and the AT-D878UV and AT-D868UV are other radios."
+
+# One hardware build: the GD32F303VGT6 board with the Bluetooth and APRS daughterboard. The code is the model the radio
+# names itself, which is what the update mode answers (the vendor images for it carry the same name)
+[[hardware.variants]]
+code = "D878UV2"
+usb_ids = ["28E9:018A"]
+name = "AT-D878UVII Plus (GD32F303VGT6)"
+level = "bring-up"
+notice = "Bring-up: the board, display, keys, NAND, GPS and the baseband are written but none of it has run on a radio yet. The factory update mode is never written, so a radio that does not start still goes back: hold PTT and the top key at power-on for the vendor update mode."
+identify = "The model label says AT-D878UVII Plus (or PLUS), and the menu has Bluetooth and APRS. With the manufacturer's firmware, the radio connects over USB as 28E9:018A."
+runs = { board = "d878uvii" }
+
+[status]
+level = "bring-up"
+summary = """\
+The board, pin map and drivers are written from the vendor firmware's own wiring; none of it has run on a radio yet. \
+DMR and FM are the first targets. The AT-D878UVII without the Plus, the AT-D878UV and the AT-D868UV are other radios \
+and do not run this image."""
+release = "testing"
+
+# The vendor bootloader (0x08000000..0x08003FFF) is never written; the image goes to 0x08004000 through the factory
+# update mode
+[flash]
+family = "anytone-update"
+keep_codec = false
+stock_versions = ["4.00"]
+backup = { stock = "none", rfoundry = "none", spi_size = 0 }
+
+# The GD32F30x stub's board record (stub/f4stub.py, stub-gd32f30x.md 5): its board id (HELLO echoes it) and whether it
+# has run on a radio. The record's other field, the bootloader's end, is APP_BASE
+[flash.stub]
+id = 8
+tested = false
+# The SPI NAND the stub reads as its external memory (pins from pins.h): 2 Gbit, dual SPI reads
+spi_nand = { mb = 256, dual = true }
+
+# What no tool erases or writes, as offsets in the program flash. Not the modem boot slot (0xFF000-0x100000): every
+# install through the update mode writes it, and the stub writes it only from an image that carries the boot block
+[[flash.protect]]
+mem = "progmem"
+start = 0x0
+end = 0x4000
+what = "the vendor bootloader and its update mode (hardware-d878uvii.md 11)"
+
+# The model name the update mode answers in its identify (tools/rfoundry/rfoundry/anytone.py: seven bytes, then the
+# hardware and version bytes): the vendor's 878 images name the radio D878UV2, the same name the version text carries.
+# Reading it back from a radio is an open item
+[flash.anytone]
+models = { D878UV2 = ["D878UV2"] }
+
+[flash.bootloader]
+hold = ["ptt", "pf3"]
+steps = [
+	"Connect the USB programming cable with the radio off.",
+	"Hold PTT and the top key and switch the radio on, still holding both.",
+	"The red LED blinks and the update screen shows; release the keys.",
+]
+
+# How the site draws the radio
+[frame]
+shape = "handheld"
+body = "#1d1e21"
+accent = "#d0a020"
+lens = [20, 20]
+
+# The DMR baseband's boot block, merged from the user's stock file into the modem boot slot
+# (boards/d878uvii/memory.ld __codec_slot)
+[codec]
+tool = "modem_boot"
+profile = "d878uvii-boot"
+sources = ["AT-D878UVII Plus stock firmware (.CDD), any build", "a program flash read of the radio"]
+
+[hil.limits]
