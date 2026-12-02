@@ -60,6 +60,15 @@ void d878uvii_bt_init(void)
 	mcu_uart_start(MCU_UART4, BT_BAUD, true);
 	NVIC_SetPriority(MCU_UART4_IRQn, BT_IRQ_PRIORITY);
 	NVIC_EnableIRQ(MCU_UART4_IRQn);
+	// The bridge board on the other side of this link keeps its Bluetooth half asleep until it hears its wake frame:
+	// three bytes, three times, 50 ms apart, before it answers anything. A radio without the board hears nothing
+	static const uint8_t wake[] = { 0xEEu, 0x01u, 0x06u };
+	for (int i = 0; i < 3; i++) {
+		for (size_t j = 0; j < sizeof(wake); j++) {
+			mcu_uart_put(MCU_UART4, wake[j]);
+		}
+		hal_delay_ms(50);
+	}
 }
 
 static void send(const char *s, size_t n)
