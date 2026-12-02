@@ -53,7 +53,7 @@
 #include "rf/rfbus/rfbus.h"
 #include "rf/qa4818/qa4818.h"
 #include "front_io.h"
-#include "pa_gate.h"
+#include "modem/sct/sct_pa_gate.h"
 #include "rf_plan.h"
 #include "radio/ref_trim.h"
 #include "FreeRTOS.h"

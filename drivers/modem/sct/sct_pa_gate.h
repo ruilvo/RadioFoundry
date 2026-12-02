@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// AT-D578UV DMR transmit: what the PA switch does at each event while the RF chips stay keyed for a call.
-// Pure, so the host tests check it; radio_d578uv.c applies it in its interrupts.
+// A DMR transmission on an SCT baseband: what the PA switch does at each burst while the radio stays keyed for a call.
+// Pure, so the host tests check it; the board applies it in its burst line interrupt and its one-shot timer.
 //
 // The baseband's burst line (PD0) is high for 30 ms per burst, but the burst's modulation starts 7.0 ms after its
 // rising edge and ends 4.5 ms after its falling edge (measured). A PA that followed PD0 cut off the burst's last 4 ms
@@ -10,8 +10,8 @@
 // the DAC to 0, and PA_TAIL_US later PE6. The RF is then on from 1.25 ms before the burst to about 1 ms after it.
 // Every decision first asks whether a DMR transmission is still keyed: once it has ended nothing turns the PA on
 // again.
-#ifndef D578UV_PA_GATE_H
-#define D578UV_PA_GATE_H
+#ifndef SCT_PA_GATE_H
+#define SCT_PA_GATE_H
 
 #include <stdbool.h>
 #include <stdint.h>

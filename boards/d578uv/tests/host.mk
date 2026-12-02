@@ -4,9 +4,9 @@
 # file is included; recipes use $< (the test, first) and $^ instead, which keep the paths they were given
 HERE := $(dir $(lastword $(MAKEFILE_LIST)))
 
-# The PA switching per DMR burst (pa_gate.h)
+# The PA switching per DMR burst (drivers/modem/sct/sct_pa_gate.h)
 TESTS   += d578uvPaGateTest
-d578uvPaGateTest: $(HERE)d578uvPaGateTest.c $(HERE)../pa_gate.h
+d578uvPaGateTest: $(HERE)d578uvPaGateTest.c $(HERE)../../drivers/modem/sct/sct_pa_gate.h
 	$(CC) $(CFLAGS) -I$(dir $<).. -Wshadow -o $@ $(filter %.c,$^)
 
 run-boards:: d578uvPaGateTest
