@@ -95,6 +95,14 @@ static const keymap_entry_t keymap[] = {
 static const uint8_t side_keys[] = { KEY_P1, KEY_P2, KEY_PF1, KEY_PF2, KEY_PF3 };
 static const char *const side_key_names[] = { "P1", "P2", "PF1", "PF2", "PF3" };
 
+#if CONFIG_DEBUGLINK && CONFIG_BT_PTT
+// The board's own debug link keys, the "board" section: the Bluetooth module's side of the radio
+static bool view_line(uint8_t i, char *buf, uint8_t len)
+{
+	return d878uvii_bt_view_line(i, buf, len);
+}
+#endif
+
 const board_t board = {
 	.name = BOARD_T_NAME,
 	.caps = CAP_KEYPAD | CAP_ENCODER | CAP_VOLUME_POT | CAP_LED_RGB | (CONFIG_DMR ? CAP_DMR : 0) |
@@ -147,6 +155,9 @@ const board_t board = {
 #if CONFIG_DIAG
 	.diag_line = d878uvii_diag_line,
 	.diag_reset = d878uvii_diag_reset,
+#endif
+#if CONFIG_DEBUGLINK && CONFIG_BT_PTT
+	.view_line = view_line,
 #endif
 };
 

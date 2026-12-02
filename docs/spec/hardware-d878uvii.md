@@ -594,7 +594,27 @@ transmittable; the family page has the details.
   vendor looks for `0x03` `0xF0` `0x7E`, copies the frame out, verifies the AX.25 FCS and decodes the payload by type
   (position, Mic-E, object, item, message, weather, status, telemetry, third-party), each gated by its own receive-enable
   bit. On this radio APRS receive is therefore a stream from the daughterboard, not the MCU's AFSK.
-  The Bluetooth link is not written yet; `CAP_BT_PTT`'s key source and the APRS receive path are open.
+
+  Two hardware facts settle the link, both confirmed on a radio. **PA1 is the module's supply** (high = on), so it is
+  driven before anything is sent. **The daughterboard answers nothing until it hears its wake frame** `EE 01 06` three
+  times about 100 ms apart, and it forgets the frame whenever its supply comes back, so the frame is sent every time the
+  module starts, not once at power-on. With both in place the module answers: four `OK` lines and `+AGHF:0` end a
+  set-up of `PIN?`, `LENAME?`, `CONN?`, `AGHF?`, `AUTOCONN=1`, `MICGAIN=230`, `SPKGAIN=235` and `SPKEN=0`, and the
+  radio is in the AG role, the one a headset connects to and hears the radio through. `AT+VER?` is answered `OK`
+  rather than with a `<+VER:>` line, so the module's version string stays empty.
+
+  Not written, in this order of difficulty: the module's analog audio path (`AUDIO=1` and `SPKEN=1`/`MICEN=1`, so no
+  audio flows to a headset yet); discovery and pairing from the radio (`+SCAN`, `+CONN=<address>`, `+PIN`, and
+  `HFDISCOVER=1`); the HF role (`AGHF=1`), which needs the codec's mixer set by the baseband and is therefore blocked
+  below this firmware; and the KISS APRS receive path.
+
+### 10.1 Debug link keys
+
+The `board` section carries what the Bluetooth link is doing, which no other part of the radio can show: the session's
+state, whether the module answered, the user's setting, the module's and the daughterboard's version strings, the APRS
+frame counts, the role `+AGHF` last reported and how many links are up, the line, error, key and restart counts, and
+the last five lines the module sent (`bt.last` newest, then `bt.last1` to `bt.last4`). The lines are the ones to read
+when a set-up does not get where it should: the module answers in its own words.
 - **FM broadcast**: RDA5802N on the software I2C at 0x10, its audio into the same amplifier. No AM.
 
 The FM tuner's protocol, for the record: an 8-byte frame holds registers 0x02-0x05 as high/low byte pairs, a read of

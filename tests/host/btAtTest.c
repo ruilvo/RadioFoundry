@@ -572,18 +572,29 @@ static void test_session_restart(void)
 	sim_setup_answers(&m);
 }
 
-// No module: the probe, one restart, the probe again, then nothing more
+// No module: the probe, one restart, the probe again, then nothing more. The user asking for it again looks once more
 static void test_session_absent(void)
 {
 	sim_t m;
 	sim_init(&m, true);
 	sim_run(&m, 10000);
 	CHECK(m.s.state == BT_AT_S_ABSENT && m.probes == 2u * BT_AT_PROBES && m.s.restarted && m.supply == 1);
+	// off: nothing changes, it stays absent
 	unsigned sends = m.sends;
 	bt_at_session_enable(&m.s, &m.b, false, m.now);
-	bt_at_session_enable(&m.s, &m.b, true, m.now);
 	sim_run(&m, 1000);
 	CHECK(m.sends == sends && m.s.state == BT_AT_S_ABSENT);
+	// on again: a second look, its own start-up wait and one restart allowed, then absent for good
+	unsigned probes = m.probes;
+	bt_at_session_enable(&m.s, &m.b, true, m.now);
+	CHECK(m.s.state == BT_AT_S_BOOT && !m.s.restarted);
+	CHECK(sim_until(&m, BT_AT_PROBE, BT_AT_BOOT_MS + BT_AT_PROBE_MS));
+	CHECK(m.probes == probes + 1u);
+	sim_run(&m, 10000);
+	CHECK(m.s.state == BT_AT_S_ABSENT && m.probes == probes + 2u * BT_AT_PROBES);
+	sends = m.sends;
+	sim_run(&m, 1000);
+	CHECK(m.sends == sends);
 }
 
 // The setting off at power-on: probed all the same (the menu knows a module is there), then off
@@ -614,6 +625,37 @@ static void test_session_err(void)
 	CHECK(sim_until(&m, "AT+LENAME?\r\n", 30));
 }
 
+// The lines kept for the debug link: the newest three, control characters shown as '?'
+static void test_trace(void)
+{
+	bt_at_t b;
+	char out[BT_AT_TRACE_BYTES];
+
+	bt_at_init(&b);
+	CHECK(!bt_at_trace(&b, 0, out, sizeof(out)));
+	feed(&b, "+VER:ET12_AQQX_V10043\r\n");
+	CHECK(bt_at_trace(&b, 0, out, sizeof(out)) && strcmp(out, "+VER:ET12_AQQX_V10043") == 0);
+	CHECK(!bt_at_trace(&b, 1, out, sizeof(out)));
+	feed(&b, "OK\r\n");
+	feed(&b, "+PIN?=0123\r\n");
+	feed(&b, "+READY\r\n");
+	feed(&b, "+AGHF=0\r\n");
+	// five kept: the oldest has gone, the newest first
+	CHECK(bt_at_trace(&b, 0, out, sizeof(out)) && strcmp(out, "+AGHF=0") == 0);
+	CHECK(bt_at_trace(&b, 1, out, sizeof(out)) && strcmp(out, "+READY") == 0);
+	CHECK(bt_at_trace(&b, 2, out, sizeof(out)) && strcmp(out, "+PIN?=0123") == 0);
+	CHECK(bt_at_trace(&b, 3, out, sizeof(out)) && strcmp(out, "OK") == 0);
+	CHECK(bt_at_trace(&b, 4, out, sizeof(out)) && strcmp(out, "+VER:ET12_AQQX_V10043") == 0);
+	CHECK(!bt_at_trace(&b, 5, out, sizeof(out)));
+	// one more: the oldest of those goes
+	feed(&b, "+CONN?\r\n");
+	CHECK(bt_at_trace(&b, 4, out, sizeof(out)) && strcmp(out, "OK") == 0);
+	CHECK(!bt_at_trace(&b, 5, out, sizeof(out)));
+	// a line with something unprintable in it stays readable
+	feed(&b, "+CONN=\x01" "\x02" "ABC\r\n");
+	CHECK(bt_at_trace(&b, 0, out, sizeof(out)) && strcmp(out, "+CONN=??ABC") == 0);
+}
+
 int main(void)
 {
 	test_presence();
@@ -624,6 +666,7 @@ int main(void)
 	test_release();
 	test_links();
 	test_errors();
+	test_trace();
 	test_session_direct();
 	test_session_restored();
 	test_session_wake();

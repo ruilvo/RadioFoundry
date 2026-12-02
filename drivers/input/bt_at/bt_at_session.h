@@ -167,13 +167,20 @@ static inline void bt_at_session_found(bt_at_session_t *s, const bt_at_t *b, uin
 	}
 }
 
-// The user's setting. Taken when the probe ends if it is still running
+// The user's setting. Taken when the probe ends if it is still running. Asking for it again after the module was found
+// absent looks once more (the supply and the wires are there: the module may have started this time), which is what a
+// user reaching for the setting after the radio came up expects
 static inline void bt_at_session_enable(bt_at_session_t *s, const bt_at_t *b, bool on, uint32_t now)
 {
 	if (s->want_on == on) {
 		return;
 	}
 	s->want_on = on;
+	if (on && s->state == BT_AT_S_ABSENT) {
+		s->restarted = false;
+		bt_at_session_go(s, BT_AT_S_BOOT, 0, now);
+		return;
+	}
 	if (s->state == BT_AT_S_SETUP || s->state == BT_AT_S_ON || s->state == BT_AT_S_OFF ||
 	    s->state == BT_AT_S_WAKE) {
 		bt_at_session_found(s, b, now);

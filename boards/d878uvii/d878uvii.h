@@ -149,6 +149,9 @@ void d878uvii_bt_diag(d878uvii_bt_diag_t *d);
 void d878uvii_bt_enable(bool on);
 bool d878uvii_bt_linked(void);			// a link is up (the radio may quiet the module)
 void d878uvii_bt_off(void);			// the radio cut the module's supply for a transmission
+#if CONFIG_DEBUGLINK
+bool d878uvii_bt_view_line(uint8_t i, char *buf, uint8_t len);	// the board view's bt.* keys
+#endif
 #endif
 
 // --- GPS (gps_d878uvii.c) ---

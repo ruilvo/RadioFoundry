@@ -48,6 +48,8 @@
 #define BT_AT_LINKS_MAX		8u	// a count past the module's own limit: a lost +DISC can't wrap it
 #define BT_AT_BOARD_VER		5u	// "V200" and its terminator
 #define BT_AT_MODULE_VER	24u	// "ET12_AQQX_V10043" and room
+#define BT_AT_TRACE_LINES	5u	// the last lines received, for the debug link (bt_at_trace)
+#define BT_AT_TRACE_BYTES	40u	// a line's first bytes: every reply read here fits
 
 // What the last reply was, for the set-up's waits (bt_at_session.h)
 typedef enum {
@@ -85,7 +87,50 @@ typedef struct {
 	uint32_t key_events;		// +KEY lines taken
 	uint32_t lines, errors;		// lines taken; bytes or lines dropped (diagnostics)
 	uint32_t aprs_frames, aprs_bad;	// the board's APRS frames: FCS good, and bad or cut short
+	char trace[BT_AT_TRACE_LINES][BT_AT_TRACE_BYTES];	// the last lines, oldest first (bt_at_trace)
+	uint8_t trace_n;		// lines kept, BT_AT_TRACE_LINES at most
 } bt_at_t;
+
+// The bytes of a line that are safe to show: everything unprintable becomes '?'
+static inline void bt_at_clean(const char *s, char *out, size_t max)
+{
+	size_t i = 0;
+	for (; *s != '\0' && i + 1u < max; s++, i++) {
+		unsigned char c = (unsigned char)*s;
+		out[i] = c >= 0x20u && c < 0x7Fu ? (char)c : '?';
+	}
+	out[i] = '\0';
+}
+
+// Keeps a line for the debug link. Nothing in the parser reads it
+static inline void bt_at_remember(bt_at_t *b, const char *s)
+{
+	uint8_t i = b->trace_n < BT_AT_TRACE_LINES ? b->trace_n : (uint8_t)(BT_AT_TRACE_LINES - 1u);
+	if (b->trace_n >= BT_AT_TRACE_LINES) {
+		memmove(b->trace[0], b->trace[1], (BT_AT_TRACE_LINES - 1u) * BT_AT_TRACE_BYTES);
+	}
+	bt_at_clean(s, b->trace[i], BT_AT_TRACE_BYTES);
+	if (b->trace_n < 0xFFu) {
+		b->trace_n++;
+	}
+}
+
+// Line back lines ago, 0 the newest; false when no line that old was kept
+static inline bool bt_at_trace(const bt_at_t *b, uint8_t back, char *out, size_t max)
+{
+	uint8_t kept = b->trace_n < BT_AT_TRACE_LINES ? b->trace_n : (uint8_t)BT_AT_TRACE_LINES;
+	if (back >= kept || max == 0u) {
+		return false;
+	}
+	const char *src = b->trace[kept - 1u - back];
+	size_t n = strlen(src);
+	if (n >= max) {
+		n = max - 1u;
+	}
+	memcpy(out, src, n);
+	out[n] = '\0';
+	return true;
+}
 
 static inline void bt_at_init(bt_at_t *b)
 {
@@ -281,6 +326,7 @@ static inline void bt_at_line(bt_at_t *b, const char *s)
 {
 	b->lines++;
 	b->present = true;
+	bt_at_remember(b, s);
 	if (strcmp(s, "OK") == 0) {
 		bt_at_reply(b, BT_AT_R_OK);
 	} else if (strcmp(s, "ERR") == 0 || bt_at_starts(s, "+ERROR")) {
