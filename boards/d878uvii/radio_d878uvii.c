@@ -196,7 +196,7 @@ static void gates_unkey(void)
 	mcu_pin_write(PIN_TX_ENABLE, false);
 }
 
-// ---- DMR: the PA per burst (sct_pa_gate.h, the same state machine the D578UV uses) ----
+// ---- DMR: the PA per burst (sct_pa_gate.h, the baseband's own gate state machine) ----
 
 #define BURST_LINE		(1u << 0)		// EXTI 0: PD0
 #define BURST_TIM_N		2u			// TIM2 (the GD32 manual's TIMER1)

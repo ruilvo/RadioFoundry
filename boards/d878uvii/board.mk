@@ -12,8 +12,8 @@ d878uvii_DEFS ?=
 MCU_DEFS   += $(d878uvii_DEFS)
 # board_t .name
 BOARD_T_NAME := AT-D878UVII
-# Task stacks, in words. Sized from the D578's measured chains until this radio's own stack-check run; the radio and
-# host chains are the core's, not the board's
+# Task stacks, in words. Sized from another board on this platform's measured chains until this radio's own stack-check
+# run; the radio and host chains are the core's, not the board's
 MCU_DEFS   += -DUI_TASK_STACK_WORDS=538
 MCU_DEFS   += -DSTART_TASK_STACK=720
 MCU_DEFS   += -DRADIO_TASK_STACK=646 -DHOSTLINK_TASK_STACK=612

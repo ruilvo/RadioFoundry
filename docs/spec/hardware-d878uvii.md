@@ -43,7 +43,7 @@ second receiver.
 | Application | program flash 0x08004000 up (the bootloader holds 0x08000000-0x08003FFF) |
 | RAM | 0x20000000, 96 KB less 272 bytes kept ([memory.ld](../../boards/d878uvii/memory.ld)) |
 | Baseband boot block | the last 4 KB of the 1 MB flash, `__codec_slot` 0x080FF000-0x08100000 |
-| Watchdog | the vendor firmware services one of about 2500 ms; RadioFoundry uses [app/watchdog](../../app/watchdog.h) |
+| Watchdog | the vendor firmware services one of about 2500 ms; RadioFoundry uses [app/watchdog](../../core/app/watchdog.h) |
 | Debug | SWD on PA13/PA14 and JTAG on PB3/PB4, all four of which this radio uses for keys and the RF bus, so the board turns the whole SWJ port off (`mcu_swd_release()`) after the clock starts. Recovery needs a connect-under-reset through the SWD pads |
 
 The board drives every gate low in its first instructions: **PC4** (the PA's supply), **PE6** (its bias), **PA7** (the
