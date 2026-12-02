@@ -29,13 +29,18 @@ Python 3.11 or later (tomllib). pytest runs on whatever Python has it (--pytest-
 pytest, else python3): the bring-up plugin (tests/hil/bringup_plugin.py) reads the JSON plan this tool writes."""
 import argparse
 import datetime
-import fcntl
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+
+try:
+    import fcntl
+except ImportError:  # Windows: msvcrt locks the same file (RadioLock)
+    fcntl = None
+    import msvcrt
 
 if sys.version_info < (3, 11):
     sys.exit(f"bringup.py needs Python 3.11 or later (tomllib); this is {sys.version.split()[0]}. "
@@ -475,9 +480,29 @@ def lock_path(arg, pytest_args):
     return os.path.expanduser(f"~/.rfoundry-radio-{slug}.lock")
 
 
+def _lock_nb(f):
+    """An exclusive lock on f, without waiting: BlockingIOError when another run holds it."""
+    if fcntl:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return
+    f.seek(0)
+    try:
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError as e:
+        raise BlockingIOError(0, str(e)) from None
+
+
+def _unlock(f):
+    if fcntl:
+        fcntl.flock(f, fcntl.LOCK_UN)
+        return
+    f.seek(0)
+    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 class RadioLock:
     """The radio lock (lock_path; docs/dev/ci.md): an flock on the file, as the hil workflow's lockf -k / flock takes
-    it, held for the whole run."""
+    it, held for the whole run (an msvcrt lock on Windows)."""
 
     def __init__(self, path, wait):
         self.path, self.wait, self.f = path, wait, None
@@ -488,7 +513,7 @@ class RadioLock:
         t0 = time.monotonic()
         while True:
             try:
-                fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                _lock_nb(self.f)
                 return self
             except BlockingIOError:
                 if time.monotonic() - t0 >= self.wait:
@@ -497,7 +522,7 @@ class RadioLock:
                 time.sleep(1)
 
     def __exit__(self, *exc):
-        fcntl.flock(self.f, fcntl.LOCK_UN)
+        _unlock(self.f)
         self.f.close()
 
 

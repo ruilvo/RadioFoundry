@@ -32,6 +32,11 @@ import os
 import re
 import subprocess
 
+
+def _posix(path):
+    """A link target as Markdown writes it: forward slashes, whichever system generated it."""
+    return path.replace(os.sep, "/")
+
 REPO_URL = "https://github.com/radiofoundry/radiofoundry"
 SURVEY = "docs/spec/radios.md"
 SURVEY_HEADING = "Summary table"
@@ -96,7 +101,7 @@ def rebase_links(text, src_dir, dst_dir):
         if re.match(r"^([a-z]+:|#|/)", target):
             return m.group(0)
         path, frag = (target.split("#", 1) + [""])[:2]
-        new = os.path.relpath(os.path.normpath(os.path.join(src_dir, path)), dst_dir or ".")
+        new = _posix(os.path.relpath(os.path.normpath(os.path.join(src_dir, path)), dst_dir or "."))
         return "[%s](%s%s)" % (m.group(1), new, "#" + frag if frag else "")
     return re.sub(r"\[([^\]]*)\]\(([^)\s]+)\)", one, text)
 
@@ -119,7 +124,7 @@ def board_title(b, dst_dir):
     and "(mobile)" for a mobile radio."""
     d = b.data
     page = board_page(b)
-    link = "[%s](%s)" % (d["name"], os.path.relpath(page, dst_dir or ".")) if page else d["name"]
+    link = "[%s](%s)" % (d["name"], _posix(os.path.relpath(page, dst_dir or "."))) if page else d["name"]
     return link + "".join(", " + a for a in also_names(b)) + (" (mobile)" if d["kind"] == "mobile" else "")
 
 
@@ -157,7 +162,7 @@ def port_cell(b):
     if page is None:
         return LEVEL_WORD[b.data["status"]["level"]]
     return "%s ([%s](%s))" % (LEVEL_WORD[b.data["status"]["level"]], os.path.basename(page),
-                              os.path.relpath(page, os.path.dirname(SURVEY)))
+                              _posix(os.path.relpath(page, os.path.dirname(SURVEY))))
 
 
 def survey(root, boards):
