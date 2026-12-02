@@ -91,16 +91,21 @@ static inline void mcu_exti_disable(uint32_t lines) { EXTI_INTEN &= ~lines; }
 #define MCU_TIM_DIER(t)		TIMER_DMAINTEN(t)
 #define MCU_TIM_SR(t)		TIMER_INTF(t)
 #define MCU_TIM_EGR(t)		TIMER_SWEVG(t)
+#define MCU_TIM_CCMR1(t)	TIMER_CHCTL0(t)
 #define MCU_TIM_CCMR2(t)	TIMER_CHCTL1(t)
 #define MCU_TIM_CCER(t)		TIMER_CHCTL2(t)
 #define MCU_TIM_CNT(t)		TIMER_CNT(t)
 #define MCU_TIM_PSC(t)		TIMER_PSC(t)
 #define MCU_TIM_ARR(t)		TIMER_CAR(t)
+#define MCU_TIM_CCR1(t)		TIMER_CH0CV(t)
 #define MCU_TIM_CCR4(t)		TIMER_CH3CV(t)
 #define MCU_TIM_CR1_CEN		TIMER_CTL0_CEN
 #define MCU_TIM_CR1_URS		TIMER_CTL0_UPS
 #define MCU_TIM_CR1_OPM		TIMER_CTL0_SPM
 #define MCU_TIM_CR1_ARPE	TIMER_CTL0_ARSE
+#define MCU_TIM_CCMR1_OC1_PWM1	TIMER_CHCTL0_CH0_PWM1
+#define MCU_TIM_CCMR1_OC1PE	TIMER_CHCTL0_CH0_PRELOAD
+#define MCU_TIM_CCER_CC1E	TIMER_CHCTL2_CH0EN
 #define MCU_TIM_CCMR2_OC4_PWM1	TIMER_CHCTL1_CH3_PWM1
 #define MCU_TIM_CCMR2_OC4PE	TIMER_CHCTL1_CH3_PRELOAD
 #define MCU_TIM_CCER_CC4E	TIMER_CHCTL2_CH3EN
@@ -112,6 +117,27 @@ static inline void mcu_exti_disable(uint32_t lines) { EXTI_INTEN &= ~lines; }
 #define MCU_TIM5_HANDLER	TIMER4_IRQHandler
 #define MCU_TIM6_IRQn		TIMER5_IRQn
 #define MCU_TIM6_HANDLER	TIMER5_IRQHandler
+
+// The APB2 advanced timer (the STM32 manual's TIM8, the GD32 manual's TIMER7) sits at a base of its own and runs at the
+// core clock. Channel 2 is the one a board has used so far: its complementary output is PB0, a backlight on some radios.
+// The rest of the advanced timer's features (dead time, break, the main outputs) are not here
+#define MCU_TIM8			TIMER7_BASE
+#define MCU_TIM8_CR1			TIMER_CTL0(MCU_TIM8)
+#define MCU_TIM8_CCMR1			TIMER_CHCTL0(MCU_TIM8)
+#define MCU_TIM8_CCER			TIMER_CHCTL2(MCU_TIM8)
+#define MCU_TIM8_PSC			TIMER_PSC(MCU_TIM8)
+#define MCU_TIM8_ARR			TIMER_CAR(MCU_TIM8)
+#define MCU_TIM8_CCR2			TIMER_CH1CV(MCU_TIM8)
+#define MCU_TIM8_EGR			TIMER_SWEVG(MCU_TIM8)
+#define MCU_TIM8_CCMR1_OC2_PWM1		TIMER_CHCTL0_CH1_PWM1
+#define MCU_TIM8_CCMR1_OC2PE		TIMER_CHCTL0_CH1_PRELOAD
+#define MCU_TIM8_CCER_CC2NE		TIMER_CHCTL2_CH1NEN
+
+static inline void mcu_tim8_clock_on(void)
+{
+	RCU_APB2EN |= RCU_APB2EN_TIMER7EN;
+	(void)RCU_APB2EN;
+}
 
 static inline void mcu_tim_clock_on(uint32_t n)
 {

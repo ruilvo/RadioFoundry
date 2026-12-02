@@ -260,16 +260,26 @@ typedef struct {
 #define TIMER_DMAINTEN(b)	GD32_REG((b) + 0x0Cu)
 #define TIMER_INTF(b)		GD32_REG((b) + 0x10u)	// flags cleared by writing 0
 #define TIMER_SWEVG(b)		GD32_REG((b) + 0x14u)
+#define TIMER_CHCTL0(b)		GD32_REG((b) + 0x18u)
 #define TIMER_CHCTL1(b)		GD32_REG((b) + 0x1Cu)
 #define TIMER_CHCTL2(b)		GD32_REG((b) + 0x20u)
 #define TIMER_CNT(b)		GD32_REG((b) + 0x24u)
 #define TIMER_PSC(b)		GD32_REG((b) + 0x28u)
 #define TIMER_CAR(b)		GD32_REG((b) + 0x2Cu)
+#define TIMER_CH0CV(b)		GD32_REG((b) + 0x34u)
+#define TIMER_CH1CV(b)		GD32_REG((b) + 0x38u)
 #define TIMER_CH3CV(b)		GD32_REG((b) + 0x40u)
 #define TIMER_CTL0_CEN		(1u << 0)
 #define TIMER_CTL0_UPS		(1u << 2)	// only an overflow raises the update interrupt, not SWEVG
 #define TIMER_CTL0_SPM		(1u << 3)	// single pulse: the counter stops at the update
 #define TIMER_CTL0_ARSE		(1u << 7)	// CAR is buffered
+#define TIMER_CHCTL0_CH0_PWM1	(7u << 4)	// CH0 compare mode 111: PWM mode 1
+#define TIMER_CHCTL0_CH0_PRELOAD	(1u << 3)
+#define TIMER_CHCTL2_CH0EN	(1u << 0)
+#define TIMER_CHCTL0_CH1_PWM1	(7u << 12)	// CH1 compare mode 111: PWM mode 1
+#define TIMER_CHCTL0_CH1_PRELOAD	(1u << 11)
+#define TIMER_CHCTL2_CH1EN	(1u << 4)
+#define TIMER_CHCTL2_CH1NEN	(1u << 6)	// CH1's complementary output (an advanced timer)
 #define TIMER_CHCTL1_CH3_PWM1	(7u << 12)	// CH3 compare mode 111: PWM mode 1
 #define TIMER_CHCTL1_CH3_PRELOAD	(1u << 11)
 #define TIMER_CHCTL2_CH3EN	(1u << 12)
