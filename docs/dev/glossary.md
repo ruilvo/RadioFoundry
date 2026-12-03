@@ -27,7 +27,7 @@ Protocol, hardware and firmware terms of the specs and developer docs. Terms the
 | <a id="t-c-syscode"></a>C_SYScode | The 16-bit system code of a Tier III system: MODEL, NET, SITE and PAR. C_ALOHA carries all of it, the CACH the top 14 bits. |
 | <a id="t-cach"></a>CACH | Common announcement channel: 24 bits ahead of each burst a repeater sends. It carries the slot number and short link control. |
 | <a id="t-codec"></a>Codec | A voice codec. DMR uses AMBE+2. |
-| <a id="t-csbk"></a>CSBK (CSBKs) | Control signaling block: a one-burst DMR message for signaling such as call alert, radio check and Tier III control. [More](../spec/dmr-data.md) |
+| <a id="t-csbk"></a>CSBK (CSBKs) | Control signaling block: a one-burst DMR message for signaling such as call alert, radio check and Tier III control. [More](..\spec\dmr-data.md) |
 | <a id="t-csbko"></a>CSBKO | CSBK opcode: the field of a CSBK that says its kind. |
 | <a id="t-dd"></a>DD (DD format) | Defined data format: the field of a short data header that says how its payload is coded (7-bit text, ISO 8859, UTF-16 and so on). |
 | <a id="t-dgna"></a>DGNA | Dynamic group number assignment: the Tier III system moves a radio into a talkgroup over the air. |
@@ -143,7 +143,7 @@ Protocol, hardware and firmware terms of the specs and developer docs. Terms the
 | <a id="t-dhcp"></a>DHCP | Dynamic Host Configuration Protocol: how a device gets its IP address on a network. |
 | <a id="t-ip"></a>IP | Internet Protocol: the addressing and packet layer of networks. |
 | <a id="t-ncm"></a>NCM (CDC-NCM) | Network control model: the USB class that makes the radio appear as a network adapter. |
-| <a id="t-ppp"></a>PPP | Point-to-point protocol: IP over a serial link. [More](../spec/ppp.md) |
+| <a id="t-ppp"></a>PPP | Point-to-point protocol: IP over a serial link. [More](..\spec\ppp.md) |
 | <a id="t-tcp"></a>TCP | Transmission Control Protocol: IP connections with ordered, guaranteed delivery. |
 | <a id="t-tnc"></a>TNC | Terminal node controller: the modem that turns packet data into audio tones and back. |
 | <a id="t-udp"></a>UDP | User Datagram Protocol: IP packets with no delivery guarantee. |
@@ -157,7 +157,7 @@ Protocol, hardware and firmware terms of the specs and developer docs. Terms the
 | <a id="t-board"></a>Board | The code and description of one radio model's hardware wiring: pins, chips, memory map. [More](architecture.md) |
 | <a id="t-ci"></a>CI | Continuous integration: the checks every change must pass (tools/ci.sh). |
 | <a id="t-debug-link"></a>Debug link | RadioFoundry's USB serial protocol for reading state and driving the radio from a computer. [More](debug-link.md) |
-| <a id="t-feature-switch"></a>Feature switch | A CONFIG_ option that turns a feature's code in or out of the build. [More](../build-config.md) |
+| <a id="t-feature-switch"></a>Feature switch | A CONFIG_ option that turns a feature's code in or out of the build. [More](..\build-config.md) |
 | <a id="t-gpl"></a>GPL | GNU General Public License. RadioFoundry does not use GPL code. |
 | <a id="t-hal"></a>HAL | Hardware abstraction layer: the interfaces the core uses instead of touching a chip. [More](architecture.md) |
 | <a id="t-hil"></a>HIL | Hardware in the loop: tests that run against a real radio, and a bench radio or SDR for the other side. [More](testing.md) |

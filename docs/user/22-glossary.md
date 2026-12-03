@@ -11,7 +11,7 @@ Terms the user guide uses. In the web version, hover over, focus or tap a dotted
 | Term | Meaning |
 |---|---|
 | <a id="t-all-call"></a>All call | DMR talkgroup 16777215, heard by every radio on the slot. |
-| <a id="t-ambe-2"></a>AMBE+2 (AMBE) | DVSI's voice codec used by DMR. Not part of RadioFoundry. Taken from each radio's stock firmware. [More](../dev/codec.md) |
+| <a id="t-ambe-2"></a>AMBE+2 (AMBE) | DVSI's voice codec used by DMR. Not part of RadioFoundry. Taken from each radio's stock firmware. [More](..\dev\codec.md) |
 | <a id="t-call-alert"></a>Call alert | A DMR page that makes another radio ring. |
 | <a id="t-color-code"></a>Color code (CC) | A number from 0 to 15 a DMR channel uses. Radios only hear calls with their color code. |
 | <a id="t-confirmed-data"></a>Confirmed data | DMR packet data the receiving radio acknowledges. What didn't arrive is sent again. |
@@ -45,8 +45,8 @@ Terms the user guide uses. In the web version, hover over, focus or tap a dotted
 | <a id="t-rf"></a>RF | Radio frequency: the signal in the air, as opposed to audio or data inside the radio. |
 | <a id="t-rssi"></a>RSSI | Received signal strength indicator: how strong the received signal is, in dBm. |
 | <a id="t-rx"></a>RX | Receive. |
-| <a id="t-sfr"></a>SFR | Single frequency repeater. It repeats a call from one timeslot on the other timeslot of the same frequency. In MMDVM SFR the hotspot repeats, turned on by its host. In standalone SFR a channel set up in the codeplug repeats on its own, or talks through one. [More](../spec/sfr.md) |
-| <a id="t-split-duplex"></a>Split duplex | Transmitting on one frequency and receiving on another at the same time. Repeaters do, and so does the duplex hotspot setup. [More](../spec/split-duplex.md) |
+| <a id="t-sfr"></a>SFR | Single frequency repeater. It repeats a call from one timeslot on the other timeslot of the same frequency. In MMDVM SFR the hotspot repeats, turned on by its host. In standalone SFR a channel set up in the codeplug repeats on its own, or talks through one. [More](..\spec\sfr.md) |
+| <a id="t-split-duplex"></a>Split duplex | Transmitting on one frequency and receiving on another at the same time. Repeaters do, and so does the duplex hotspot setup. [More](..\spec\split-duplex.md) |
 | <a id="t-squelch"></a>Squelch | The level a received signal must exceed before the radio plays it. |
 | <a id="t-tot"></a>TOT | Transmit timeout: the longest transmission the radio allows. |
 | <a id="t-tx"></a>TX | Transmit. |
@@ -80,17 +80,17 @@ Terms the user guide uses. In the web version, hover over, focus or tap a dotted
 | <a id="t-hotspot"></a>Hotspot | A small DMR modem that connects radios nearby to a DMR network over the internet. [More](14-hotspot.md) |
 | <a id="t-igate"></a>iGate | A station that passes APRS packets between the air and the APRS-IS internet network. |
 | <a id="t-kiss"></a>KISS | A simple protocol between a computer's APRS program and a radio modem (TNC). |
-| <a id="t-mdns"></a>mDNS | Multicast DNS: finding a device on a local network by a `.local` name. [More](../spec/mdns.md) |
-| <a id="t-mmdvm"></a>MMDVM | Multi-Mode Digital Voice Modem: the modem protocol MMDVMHost speaks. [More](../spec/mmdvm-protocol.md) |
+| <a id="t-mdns"></a>mDNS | Multicast DNS: finding a device on a local network by a `.local` name. [More](..\spec\mdns.md) |
+| <a id="t-mmdvm"></a>MMDVM | Multi-Mode Digital Voice Modem: the modem protocol MMDVMHost speaks. [More](..\spec\mmdvm-protocol.md) |
 | <a id="t-rigctld"></a>rigctld | Hamlib's network rig control protocol, used by loggers and SDR programs. |
-| <a id="t-snmp"></a>SNMP | Simple Network Management Protocol: reading a device's state over the network. [More](../spec/snmp.md) |
-| <a id="t-tftp"></a>TFTP | Trivial File Transfer Protocol: a minimal way to copy files to and from a device. [More](../spec/tftp.md) |
+| <a id="t-snmp"></a>SNMP | Simple Network Management Protocol: reading a device's state over the network. [More](..\spec\snmp.md) |
+| <a id="t-tftp"></a>TFTP | Trivial File Transfer Protocol: a minimal way to copy files to and from a device. [More](..\spec\tftp.md) |
 
 ## RadioFoundry and firmware
 
 | Term | Meaning |
 |---|---|
-| <a id="t-codeplug"></a>Codeplug | The radio's programming: channels, zones, contacts, talkgroup lists, DMR ID. [More](../dev/cps-and-codeplug.md) |
+| <a id="t-codeplug"></a>Codeplug | The radio's programming: channels, zones, contacts, talkgroup lists, DMR ID. [More](..\dev\cps-and-codeplug.md) |
 | <a id="t-contact"></a>Contact | A person in the codeplug: name and DMR ID. |
 | <a id="t-csv"></a>CSV | Comma separated values: a table as plain text, as programming software exports it. |
 | <a id="t-digital-monitor"></a>Digital monitor | Playing every talkgroup on the timeslot (promiscuous mode; "hear all" in older RadioFoundry builds). |
