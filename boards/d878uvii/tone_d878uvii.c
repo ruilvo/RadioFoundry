@@ -188,8 +188,8 @@ void d878uvii_tone_beep(uint16_t hz, uint8_t level)
 	MCU_TIM_CCMR2(PWM_TIMER) = MCU_TIM_CCMR2_OC4_PWM1 | MCU_TIM_CCMR2_OC4PE;
 	MCU_TIM_CCER(PWM_TIMER) = MCU_TIM_CCER_CC4E;
 	MCU_TIM_EGR(PWM_TIMER) = MCU_TIM_EGR_UG;
+	d878uvii_beep_amp(true);
 	MCU_TIM_CR1(PWM_TIMER) = MCU_TIM_CR1_ARPE | MCU_TIM_CR1_CEN;
 	mcu_pin_af(PIN_TONE, TONE_AF, false);
-	d878uvii_beep_amp(true);
 }
 #endif

@@ -16,6 +16,7 @@
 #include "d878uvii.h"
 #include "config.h"
 #include "pins.h"
+#include "speaker_lines.h"
 #include "mcu_io.h"
 #include "hal_time.h"
 #if CONFIG_DTMF
@@ -506,19 +507,18 @@ static bool rx_tone_set;
 static bool audio_on;		// the core's receive audio (the channel's)
 static bool bcast_on;		// the core's broadcast receiver playing
 static bool beep_on;		// the core's beeper sounding, which the amplifier serves too
+static bool amp_on = true;	// the volume is not zero: the amplifier's enable is up
 static int8_t mic_gain_db;
 
-// The speaker's two lines, held by whichever of the three sources is on. The core keeps the channel's audio off while
-// the tuner plays, but it calls the two one after the other and the later call would clear the other's pins, so each
-// source records itself here and every caller writes the result. A beep counts for the route too: its tone enters the
-// baseband's audio input and reaches the amplifier through the codec, the same path the received audio takes (a beep
-// with the route down was heard only while the tuner held the route up)
+// The speaker's two lines (speaker_lines.h). PA7 stays up while the radio is on and the volume is not zero, as the
+// vendor's own set-up leaves it: the HM8872's switch-on is slow, so an amplifier raised for a 25 ms beep alone swallowed
+// it. PE0 follows the sound, one writer for all three sources
 static void spk_lines(void)
 {
-	bool on = audio_on || bcast_on || beep_on;
+	d878uvii_speaker_lines_t l = d878uvii_speaker_lines(amp_on, audio_on, bcast_on, beep_on);
 
-	mcu_pin_write(PIN_AUDIO_ROUTE, on);
-	mcu_pin_write(PIN_SPK_AMP, on);
+	mcu_pin_write(PIN_SPK_AMP, l.amp);
+	mcu_pin_write(PIN_AUDIO_ROUTE, l.route);
 }
 
 static at1846s_tone_t chip_tone(uint8_t type)
@@ -601,8 +601,10 @@ static void init(void)
 	mcu_dac_init(0);
 	mcu_pin_out(PIN_PA_ENABLE, false, false);
 	mcu_pin_out(PIN_TX_ENABLE, false, false);
-	mcu_pin_out(PIN_SPK_AMP, false, false);
-	mcu_pin_out(PIN_AUDIO_ROUTE, false, false);
+	// The amplifier's enable is up from here, as the vendor's set-up leaves it: its switch-on is slow (the HM8872's
+	// VBYP capacitor), and a beep would be swallowed while it came up. The route stays down until there is a sound.
+	amp_on = true;
+	spk_lines();
 
 	// The RF bus: the enable high (deselected), the clock low
 	mcu_pin_out(PIN_RF_SEN, true, false);
@@ -688,9 +690,7 @@ static bool rx(uint32_t hz, radio_bw_t bw, const subtone_t *tone)
 	// The squelch's noise threshold moves with the channel's calibration
 	int16_t sq = rf_squelch(&cal, hz, 1);
 	at1846s_modify(&rf, 0, 0x3F, 0x00FFu, sq == 0 ? 0x2800u : (uint16_t)((uint16_t)sq << 8));
-	if (audio_on) {
-		mcu_pin_write(PIN_AUDIO_ROUTE, true);
-	}
+	spk_lines();		// the route, if the core has the speaker open
 	at1846s_set_state(&rf, AT1846S_STATE_RX);
 	mode_now = RADIO_MODE_FM;
 #if CONFIG_DMR
@@ -723,9 +723,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 		RF_TABLE(tx_table);
 		at1846s_set_tx_tone(&rf, tone != NULL ? chip_tone(tone->type) : AT1846S_TONE_NONE,
 				    tone != NULL ? tone->value : 0);
-		if (audio_on) {
-			mcu_pin_write(PIN_AUDIO_ROUTE, true);
-		}
+		spk_lines();	// the route, if the core has the speaker open
 		at1846s_set_state(&rf, AT1846S_STATE_FM_TX);
 		keyed = true;
 		tx_fm = true;
@@ -801,7 +799,6 @@ void d878uvii_rx_raw(uint16_t *rssi, uint16_t *noise, bool *signal)
 static void audio(bool on)
 {
 	audio_on = on;
-	// The amplifier's enable comes last, after the route, so its switch-on click is the only one heard
 	spk_lines();
 }
 
@@ -811,8 +808,8 @@ static void speaker_mute(bool mute)
 	spk_lines();
 }
 
-// The beeper (hal_radio_t.beep_tone's amp): a beep is heard from the tone line straight into the amplifier, so the
-// amplifier comes up for it and the route stays off (the codec's output would play under it)
+// The beeper: its tone enters the baseband's audio input (PB9) and reaches the amplifier through the codec, like received
+// audio, so the route comes up for it. The amplifier's enable is already up (spk_lines keeps it so while the radio is on)
 void d878uvii_beep_amp(bool on)
 {
 	beep_on = on;
@@ -821,6 +818,10 @@ void d878uvii_beep_amp(bool on)
 
 static void volume(uint8_t percent)
 {
+	// The vendor clears the amplifier's enable at volume 0 and only then; that is a real mute of its own, not a mute
+	// of the codec (which has one), so the board follows it
+	amp_on = percent != 0;
+	spk_lines();
 	d878uvii_radio_volume(percent);
 }
 

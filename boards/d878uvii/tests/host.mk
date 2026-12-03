@@ -10,5 +10,10 @@ TESTS   += d878uviiRfPlanTest
 d878uviiRfPlanTest: $(HERE)d878uviiRfPlanTest.c $(HERE)../rf_plan.c $(HERE)../rf_plan.h
 	$(CC) $(CFLAGS) -I$(dir $<).. -Wshadow -o $@ $<
 
+# The speaker's two lines: the amplifier's enable and the route (speaker_lines.h)
+TESTS   += d878uviiSpeakerTest
+d878uviiSpeakerTest: $(HERE)d878uviiSpeakerTest.c $(HERE)../speaker_lines.h
+	$(CC) $(CFLAGS) -I$(dir $<).. -Wshadow -o $@ $(filter %.c,$^)
+
 run-boards:: d878uviiRfPlanTest
 	./d878uviiRfPlanTest

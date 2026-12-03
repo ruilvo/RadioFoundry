@@ -66,7 +66,8 @@ RDATA, P0.3 IRQ). Which one a radio has is *not confirmed* from the radio side.
 
 The board drives every gate low in its first instructions: **PC4** (the PA's supply), **PE6** (its bias), **PA7** (the
 amplifier), **PE0** (the audio route), **PA1** (the daughterboard's supply) and the baseband's PD1, PD7, PC7, PC12 and
-PD2-PD6. The power hold **PC3** is the one line that goes high.
+PD2-PD6. The power hold **PC3** is the one line that goes high. The radio driver raises **PA7** again as it starts and
+leaves it up while the radio is on (section 8).
 
 The vendor firmware re-probes the key matrix before the scheduler starts and takes a different path per internal code:
 code 0x0C enters the USB/frame-forward loop, 0x05 the Bluetooth data mode, and 0x0D, 0x0E and 0x02 three further modes
@@ -517,9 +518,9 @@ or write, so the microphone level for VOX is unavailable and VOX is not written.
 | Item | Value |
 |---|---|
 | Amplifier | HM8872, 8 W, SD pin active-high shutdown, MODE pin high = class D and low = class AB (datasheet) |
-| PA7 | the amplifier's enable; the board drives it **high** to play (confirmed on the radio: with it low, nothing comes out) |
-| PE0 | the route, high = the baseband's codec output reaches the amplifier. Low with nothing to play, and it follows the amplifier for every source (confirmed: a beep with the route down is silent) |
-| Boot state | the board clears PA7 and PE0 and raises both only while something plays |
+| PA7 | the amplifier's enable, high = on. Up while the radio is on and the volume is not zero; cleared at volume 0, as the vendor's own set-up does. It is **not** switched per sound: the HM8872's switch-on is set by the capacitor on its VBYP pin and takes far longer than a 25 ms key beep, so a beep never got through an amplifier switched on for it (it was heard only while broadcast FM had the amplifier up already) |
+| PE0 | the route, high = the baseband's codec output reaches the amplifier. Follows the sound (channel audio, the tuner, or a beep), so the codec's own hiss stays off the speaker |
+| Boot state | the board raises PA7 and leaves it up with the volume (PE0 cleared until something plays) |
 
 **The baseband's voice path.** The SCT3258 carries the analog audio (the RF chip's demodulated FM, and the beeper's tone
 on PB9, which is its audio input) through its codec, and it only does so with its analog path selected. Its own start-up
@@ -527,6 +528,10 @@ leaves the digital vocoder selected, so an FM channel is silent until the radio 
 = `0x80` and `ANALOG_CONFIG` (`0x3C`: a flags byte, `0xC2` wide or `0xC0` narrow, then ten calibrated gains from the
 calibration at `+0x040`). DMR wants its own vocoder and layer 2 back (`VOCODER_SEL` = `0x04`, `PROCESS_MODE` = `0x02`).
 Confirmed on the radio: with these in place broadcast FM audio plays; without the analog selection it was silent.
+
+**Beeps.** The beeper is the MCU's own tone on PB9 (below), not a sample stream, so it takes the analog path through the
+codec like received audio. It needs the amplifier up, which PA7 is for the whole time the radio is on: that fixed key
+beeps that were heard only now and then (only with broadcast FM playing, which had PA7 up already).
 
 **Tones.** PB9 is TIMER3 channel 3 in PWM mode 1, period 1561 with prescaler 0, so 120 MHz / 1562 = 76.8 kHz. The
 vendor turns one bit per 64-sample block, which is 1200.4 baud, and builds each block from a 360-entry sine table: one
@@ -786,7 +791,8 @@ What is not, and the experiment that would settle it:
 | The 12-byte calibration records at 0x140-0x1A0, and the 0x5C0/0x600 blocks | correlate with a calibrated and a factory-default radio |
 | The AT1846S register-0x1F field meanings, and register 0x30's group byte | change one field at a time and measure the audio path and the output power |
 | The codec's per-band trims in the baseband calibration blocks | read them from a calibrated radio and compare with the nominal values the board sends |
-| PA7's sense and the HM8872's MODE pin | drive PA7 both ways and listen for audio; the vendor's own polarity is the opposite of the board's, so one of the two is wrong |
+| The HM8872's MODE pin | PA7 is the enable (high = on, settled by the beeps); which line selects class AB or class D is untraced |
+| The beep's level curve | compare the board's square wave against the vendor's 32-entry envelope at a few volume steps |
 | The ramp-seed offsets in block A | the notes' +0x10/+0x12/+0x14 collides with the `'w' 'w'` marker at +0x14; find the offsets the two ramp builders actually read |
 
 Not written yet, and what each waits on:
