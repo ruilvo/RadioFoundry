@@ -76,10 +76,17 @@ uint8_t d878uvii_mic_level(void);	// hal_power_t.mic_level, 0..100
 // (radio_d878uvii.c keeps them; modem_d878uvii.c reads them)
 uint32_t d878uvii_tx_hz(void);
 uint8_t d878uvii_tx_power(void);
+// PB9's tone line (tone_d878uvii.c): off, whatever was playing on it (a DTMF digit, an FM tone, the air tap)
+void d878uvii_tone_stop(void);
 #if CONFIG_DTMF
-// The DTMF pair on PB9 (tone_d878uvii.c): start, or change to, low_hz + high_hz
+// The DTMF pair on PB9: start, or change to, low_hz + high_hz
 void d878uvii_dtmf_start(uint16_t low_hz, uint16_t high_hz);
-void d878uvii_tone_stop(void);		// PB9's tone off
+#endif
+#if CONFIG_FM_TX_TONES
+// FM transmit's tones (hal_radio_t.tx_tone / tx_tone_key): a single tone on PB9 in place of the microphone, 0 for the
+// microphone again; and the same tone keyed on and off without giving the microphone back (a silent carrier)
+bool d878uvii_tx_tone(uint16_t hz);
+bool d878uvii_tx_tone_key(bool down);
 #endif
 #if CONFIG_BEEP
 void d878uvii_tone_beep(uint16_t hz, uint8_t level);	// hal_radio_t.beep_tone (tone_d878uvii.c)
@@ -165,6 +172,7 @@ void d878uvii_bt_diag(d878uvii_bt_diag_t *d);
 void d878uvii_bt_enable(bool on);
 bool d878uvii_bt_linked(void);			// a link is up (the radio may quiet the module)
 void d878uvii_bt_off(void);			// the radio cut the module's supply for a transmission
+void d878uvii_bt_power_off(void);		// the radio's last step: the module's rail down
 #if CONFIG_DEBUGLINK
 bool d878uvii_bt_view_line(uint8_t i, char *buf, uint8_t len);	// the board view's bt.* keys
 #endif

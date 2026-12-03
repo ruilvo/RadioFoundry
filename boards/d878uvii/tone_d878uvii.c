@@ -10,15 +10,24 @@
 // AFSK and air transmit: the same sample tap writes the duty at 24 kHz, the AFSK tones
 // phase continuous across the symbols, the soft modem's samples from a ring the transmit tap fills (rxtap_d878uvii.c),
 // the last held when it runs dry. The radio code sets the RF chip up for its audio input pin before any starts here.
+//
+// FM transmit's own tones (CONFIG_FM_TX_TONES): the 1750 Hz burst, the roger beep and the tones of a signalling chain
+// are single sine tones from the same generator, at the same rate and amplitude as DTMF's high group, and a Morse
+// keying or a chain's pause is that tone at amplitude 0 (the carrier kept, the phase kept). The RF chip's tone
+// registers (0x57, 0x59) are not involved: 0x59 is the per-band deviation word a transmission starts with.
 #include "d878uvii.h"
 #include "config.h"
 #include "pins.h"
 #include "mcu_io.h"
 
-#if CONFIG_DTMF || CONFIG_APRS || CONFIG_AIR
+// The sample tap is in the image when something plays through it; the beeper and the tone stop are here without it
+#define TONE_TAP	(CONFIG_DTMF || CONFIG_APRS || CONFIG_AIR || CONFIG_FM_TX_TONES)
+#if TONE_TAP || CONFIG_BEEP
+#if TONE_TAP
 #include "audio/sample_tap/sample_tap.h"
 #if CONFIG_APRS
 #include "aprs/afsk.h"
+#endif
 #endif
 
 #define PWM_TIM_N		4u
@@ -32,6 +41,7 @@
 // The shared sample tap's rate for AFSK and the air tap's transmit
 #define TAP_HZ			24000u
 
+#if TONE_TAP
 // PB9 on the PWM at the center duty, its timer running. True when it was stopped (a new sound)
 static bool pwm_start(void)
 {
@@ -58,6 +68,7 @@ static sample_tap_out_t pwm_out(int32_t gain)
 	};
 	return o;
 }
+#endif
 
 #if CONFIG_DTMF
 void d878uvii_dtmf_start(uint16_t low_hz, uint16_t high_hz)
@@ -69,6 +80,47 @@ void d878uvii_dtmf_start(uint16_t low_hz, uint16_t high_hz)
 	// A sample unit of 256 a duty step: Q24 gain 2^16. A new digit while one sounds follows on phase continuous
 	sample_tap_out_t o = pwm_out(1 << 16);
 	(void)sample_tap_tones(&o, SystemCoreClock / SAMPLE_CLOCKS, low_hz, AMP_LOW, high_hz, AMP_HIGH);
+}
+#endif
+
+#if CONFIG_FM_TX_TONES
+// The tone playing now, 0 when none: tx_tone_key needs the frequency back after a silent step
+static uint16_t tone_hz;
+
+// FM transmit's tones: one sine on PB9 at the DTMF high group's peak. A sample unit of 256 a duty step, Q24 gain 2^16
+static void tone_play(uint8_t amp)
+{
+	sample_tap_out_t o = pwm_out(1 << 16);
+
+	pwm_start();
+	(void)sample_tap_tones(&o, SystemCoreClock / SAMPLE_CLOCKS, tone_hz, amp, 0, 0);
+}
+
+// hal_radio_t.tx_tone: a single tone in place of the microphone, 0 for the microphone again. False while APRS or the
+// air tap has PB9 (they own the ring), or the generator wouldn't start
+bool d878uvii_tx_tone(uint16_t hz)
+{
+	if (hz == 0) {
+		tone_hz = 0;
+		d878uvii_tone_stop();
+		return true;
+	}
+	if (sample_tap_tx_running() && !sample_tap_tones_playing()) {
+		return false;
+	}
+	tone_hz = hz;
+	tone_play(AMP_HIGH);
+	return sample_tap_tones_playing();
+}
+
+// hal_radio_t.tx_tone_key: the same tone keyed on and off, so a gap is a silent carrier rather than the microphone
+bool d878uvii_tx_tone_key(bool down)
+{
+	if (tone_hz == 0) {
+		return false;
+	}
+	tone_play(down ? AMP_HIGH : 0);
+	return sample_tap_tones_playing();
 }
 #endif
 
@@ -105,7 +157,9 @@ void d878uvii_air_tx_stop(void)
 // tones
 void d878uvii_tone_stop(void)
 {
+#if TONE_TAP
 	sample_tap_tx_stop();
+#endif
 	if (!mcu_tim_clocked(PWM_TIM_N)) {
 		return;
 	}

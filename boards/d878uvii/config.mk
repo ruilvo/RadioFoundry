@@ -42,13 +42,16 @@ CONFIG_BCAST_FM ?= y
 # glue is not written yet (MAXIMAL_SKIP keeps the audio-tap implementation out of the builds)
 CONFIG_APRS_RX ?= n
 CONFIG_NET_USRP ?= n
-# One receiver (one AT1846S), so there is no second channel to watch
-CONFIG_DUAL_WATCH ?= n
+# One receiver (one AT1846S), which is what the core's dual watch is for: channel B is a re-tune, not a second receiver.
+# On with CONFIG_SCAN, as on the family's other single-receiver boards; it costs about 4.7 KB of RAM and fits (93 % of
+# the 96 KB)
+CONFIG_DUAL_WATCH ?= y
 # VOX needs the microphone's level on an MCU input: the microphone goes to the codec, which the baseband reads
 CONFIG_VOX ?= n
-# The FM transmit tone (a CTCSS/1750 Hz tone from the MCU into the modulator) isn't written for this RF chip's
-# modulator path, so the switch is off rather than sending the wrong registers
-CONFIG_FM_TX_TONES ?= n
+# FM transmit's own tones (the 1750 Hz burst, the roger beep, a chain's tones, a Morse ID) are the MCU's tone generator
+# on PB9, the path DTMF and AFSK already use, not the RF chip's tone registers: same generator, same measured amplitude
+# (duty 90 gives 2.0 kHz peak, full scale 2.75 kHz), so the deviation is inside the path's ceiling by construction
+CONFIG_FM_TX_TONES ?= y
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed")
 BOARD_UNSUPPORTED += FONT_XL	# the 160x128 panel is too small for the large font (it is for 240 px and wider)
@@ -56,7 +59,6 @@ BOARD_UNSUPPORTED += VIBRATE	# no vibration motor
 BOARD_UNSUPPORTED += AM_RX	# the broadcast receiver is an RDA5802N, FM only (the RDA5807's AM is not on this board)
 BOARD_UNSUPPORTED += P25	# needs the soft modem on a receive sample path (above)
 BOARD_UNSUPPORTED += NXDN	# needs the soft modem on a receive sample path (above)
-BOARD_UNSUPPORTED += DUAL_WATCH	# one receiver, one RF chip: there is no second channel to watch
 # Left out of tools/ci.sh's maximal configuration: what doesn't fit the RAM with DMR on
 MAXIMAL_SKIP := USB_NETWORK NET_PPP DMR_IP_GATEWAY NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL \
 	NET_APRSIS MDNS TFTP TFTP_IDDB SNMP DMR_CONTROL_STATION ZONE_SHARE APRS_RX APRS_IGATE DMR_TRUNK DMR_TRUNK_TX \
@@ -72,6 +74,5 @@ BOARD_NOT_WRITTEN += DMR_PRIVACY	# scrambles the voice frames on the MCU (above)
 BOARD_NOT_WRITTEN += AUDIO_PROBE	# the probe taps an audio chip's PCM path; the voice stays in the baseband here
 BOARD_NOT_WRITTEN += NET_USRP	# needs an audio tap (PCM both ways)
 BOARD_NOT_WRITTEN += VOX	# needs the microphone's level on an MCU input (above)
-BOARD_NOT_WRITTEN += FM_TX_TONES	# the RF chip's modulator tone path (above)
 BOARD_NOT_WRITTEN += APRS	# on the Plus the frames come from the daughterboard as KISS on UART3 (above)
 BOARD_REQUIRED := FM

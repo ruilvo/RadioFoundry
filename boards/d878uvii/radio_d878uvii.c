@@ -879,24 +879,26 @@ uint8_t d878uvii_tx_power(void)
 	return power_level;
 }
 
-// The FM transmitter's tone: the chip's tone generator, its deviation reg 0x59 (the top six bits). Off: CONFIG_FM_TX_TONES,
-// since neither register is measured on this chip
 #if CONFIG_FM_TX_TONES
+// The FM transmitter's tones (the 1750 Hz burst, the roger beep, a signalling chain's tones, a Morse ID): the MCU's tone
+// generator on PB9, into the baseband's audio input, which is the path DTMF and APRS's AFSK already use. The chip's
+// 0x57 and 0x59 are the transmission's deviation words, set by the TX table at key-up and left alone here
 static bool tx_tone(uint16_t hz)
 {
 	if (!keyed || !tx_fm) {
 		return false;
 	}
-	if (hz == 0) {
-		at1846s_write(&rf, 0, 0x59, 0x0C50);
-		return true;
-	}
-	uint16_t dev = 0x0C50;
-	at1846s_write(&rf, 0, 0x59, (uint16_t)(dev & 0x0F3Fu));
-	at1846s_write(&rf, 0, 0x57, (uint16_t)(0x1C00 | ((hz > 2000u ? 2000u : hz) & 0x03FFu)));
-	return true;
+	return d878uvii_tx_tone(hz);
 }
 
+static bool tx_tone_key(bool down)
+{
+	return keyed && tx_fm && d878uvii_tx_tone_key(down);
+}
+#endif
+
+// The DCS turn-off tail: the chip's own 134.4 Hz tone before the carrier drops (hal_radio_t.tx_tail)
+#if CONFIG_SUBTONE
 static bool tx_tail(bool on)
 {
 	return keyed && tx_fm && at1846s_tx_tail(&rf, on);
@@ -963,8 +965,12 @@ int d878uvii_chip_reg_bytes(uint8_t chip, uint8_t page, uint8_t reg, const uint8
 	return -1;
 }
 
-// The tone path's input select: in FM transmit the AT1846S's modulator already takes the audio input PB9 drives, so this
-// only says whether the radio is keyed. False otherwise (the core then leaves the tones off)
+// The tone path's input select: a deliberate no-op. The AT1846S has one modulator input and it is the baseband's codec
+// output at all times (docs/spec/hardware-d878uvii.md 8); PB9, which carries DTMF, the FM tones and AFSK, reaches it
+// through the baseband's own analog input, so a keyed FM transmission is already set up for the tones and there is no
+// register that selects them. The answer is therefore only whether a transmission can take them now. Should an on-air
+// check find the tones silent while the FM voice path works, the RF chip's GPIO3 (register 0x1F bits 7:6) is the one
+// field the vendor moves at transmit start and this board never writes; that is the thing to try, with a receiver
 bool d878uvii_line_in(bool on)
 {
 	(void)on;
@@ -998,6 +1004,9 @@ const hal_radio_t d878uvii_radio = {
 	.volume_pcm = false,
 #if CONFIG_FM_TX_TONES
 	.tx_tone = tx_tone,
+	.tx_tone_key = tx_tone_key,
+#endif
+#if CONFIG_SUBTONE
 	.tx_tail = tx_tail,
 #endif
 #if CONFIG_DTMF

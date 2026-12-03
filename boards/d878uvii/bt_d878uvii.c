@@ -226,6 +226,15 @@ void d878uvii_bt_off(void)
 	cut = true;
 }
 
+// The radio's last step, the supply about to fall: the module's rail down. Plain pin writes, because this runs where
+// the scheduler no longer does (power_d878uvii.c's latch(false) never returns), so the session can't do it
+void d878uvii_bt_power_off(void)
+{
+	bt_supply(false);
+	supply = 0;
+	want_on = false;
+}
+
 // The debug link's `board` section (docs/spec/debuglink.md 3.7, keys in docs/spec/hardware-d878uvii.md 10): what the
 // module says. The last lines are the ones to read when the set-up does not get where it should - the module answers
 // in its own words and nothing else on the radio can show them

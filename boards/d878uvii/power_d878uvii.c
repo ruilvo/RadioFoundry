@@ -91,6 +91,15 @@ static void latch(bool on)
 		return;
 	}
 	board_rf_safe();
+	// The daughterboard's module and the GPS are on switched rails that would otherwise ride the falling supply down
+	// (the GPS's is the RF chip's GPIO2, and the module's PA1 is the daughterboard's own). Both commands are plain
+	// register and pin writes, safe here
+#if CONFIG_BT_PTT
+	d878uvii_bt_power_off();
+#endif
+#if CONFIG_GPS
+	d878uvii_gps_power(false);
+#endif
 	d878uvii_backlight(0);
 	mcu_pin_write(PIN_LED_GREEN, false);
 	mcu_pin_write(PIN_LED_BLUE, false);
