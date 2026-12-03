@@ -531,7 +531,8 @@ Confirmed on the radio: with these in place broadcast FM audio plays; without th
 
 **Beeps.** The beeper is the MCU's own tone on PB9 (below), not a sample stream, so it takes the analog path through the
 codec like received audio. It needs the amplifier up, which PA7 is for the whole time the radio is on: that fixed key
-beeps that were heard only now and then (only with broadcast FM playing, which had PA7 up already).
+beeps that were heard only now and then (only with broadcast FM playing, which had PA7 up already). Confirmed on the
+radio: key beeps sound reliably with nothing playing.
 
 **Tones.** PB9 is TIMER3 channel 3 in PWM mode 1, period 1561 with prescaler 0, so 120 MHz / 1562 = 76.8 kHz. The
 vendor turns one bit per 64-sample block, which is 1200.4 baud, and builds each block from a 360-entry sine table: one
